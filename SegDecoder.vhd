@@ -48,7 +48,7 @@ ARCHITECTURE Behavioral OF SegDecoder IS
 				
 					"0111111" when "10111" , -- dash
 					"0110111" when "11000" , -- equals sign
-					"1111111" when "11001" , -- blank
+					"1111111" when "11011" , -- blank
 					
 					"1111111" when others ; -- outputs "blank" for invalid D inputs
 					
