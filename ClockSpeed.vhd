@@ -5,17 +5,15 @@
 -- Responsibility: Vijeta Dhalla, 301644330
 -- Adapted Material: from PreScale.vhd used in Lab7
 
-	-- 1. assert that easy > medium, medium > hard
-	
 LIBRARY ieee ;
 USE ieee.std_logic_1164.all ;
 USE ieee.numeric_std.all ;
 
 ENTITY ClockSpeed IS
 	GENERIC ( N      : INTEGER := 27 ;   -- must be greater than easy
-				 easy   : INTEGER := 26 ;   -- ~ 1.3 s
-				 medium : INTEGER := 25 ;   -- ~ 0.6 s
-				 hard   : INTEGER := 24 ) ; -- ~ 0.3 s
+				 easy   : INTEGER := 24 ;   -- ~ 0.70 s
+				 medium : INTEGER := 23 ;   -- ~ 0.34 s
+				 hard   : INTEGER := 22 ) ; -- ~ 0.17 s
 	PORT    ( clk         : IN  STD_LOGIC ;                    -- uses main FPGA clock
 			    reset       : IN  STD_LOGIC ;        				  -- hard reset
 			    enable      : IN  STD_LOGIC ;                    -- enables speed during player turn
