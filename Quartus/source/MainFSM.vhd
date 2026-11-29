@@ -36,7 +36,7 @@ ENTITY MainFSM IS
 			 P2clear : OUT STD_LOGIC ;                    -- clears P2result
 			
 		-- for win conditions ( CompareScore )
-			 compare : OUT STD_LOGIC ;                    -- for "COMPARE" state
+			 comparee : OUT STD_LOGIC ;                    -- for "COMPARE" state
 			
 		-- FSM variables
 			 statecode    : OUT STD_LOGIC_VECTOR( 3 downto 0 ) ; -- for FSM states
@@ -174,7 +174,7 @@ ARCHITECTURE Behavior OF MainFSM IS
 				-- "1100" - P2RESULT
 				-- "1101" = COMPARE
 			activeplayer <= '0' ;
-			compare <= '0' ;
+			comparee <= '0' ;
 			
 			holdenable <= '0' ;
 			
@@ -265,7 +265,7 @@ ARCHITECTURE Behavior OF MainFSM IS
 				WHEN COMPARE=>
 					statecode <= "1101" ;
 
-					compare      <= '1' ;
+					comparee  <= '1' ;
 				
 				WHEN OTHERS =>
 					NULL ;
