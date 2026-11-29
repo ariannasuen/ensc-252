@@ -31,7 +31,7 @@ BEGIN
 		-- "001" = easy
 		-- "010" = medium
 		-- "100" = hard
-    PROCESS ( speedselect, easy, medium, hard )
+    PROCESS ( speedselect )
     BEGIN
         CASE speedselect IS
             WHEN "001" =>
