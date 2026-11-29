@@ -11,9 +11,9 @@ USE ieee.numeric_std.all ;
 
 ENTITY ReactionTimer IS
 
-	GENERIC ( EASYSPEED   : POSITIVE := 24 ; -- ~0.67 s
-				 MEDIUMSPEED : POSITIVE := 23 ; -- ~0.34 s
-				 HARDSPEED   : POSITIVE := 22 ; -- ~0.17 s
+	GENERIC ( EASYSPEED   : POSITIVE := 23 ; -- ~0.67 s
+				 MEDIUMSPEED : POSITIVE := 22 ; -- ~0.34 s
+				 HARDSPEED   : POSITIVE := 21 ; -- ~0.17 s
 				 
 				 DEBOUNCE    : POSITIVE :=    500_000 ; -- ~10 ms, to sync user inputs
 				 HOLDCYCLES  : POSITIVE := 75_000_000 ; -- ~1.50 s, HEX display intervals
@@ -83,7 +83,7 @@ ARCHITECTURE Structure OF ReactionTimer IS
 						 validspeed   : OUT STD_LOGIC ;                      
 						 invalidspeed : OUT STD_LOGIC ;                      
 						 syncspeed    : OUT STD_LOGIC_VECTOR( 2 downto 0 ) ;
-						 speedlatch   : OUT STD_LOGIC_VECTOR( 2 downto 0 ) ; 
+						 speedlatch   : OUT STD_LOGIC_VECTOR( 2 downto 0 ) ) ; 
 		END COMPONENT ;
 				
 		COMPONENT DisplayLogic IS
@@ -177,7 +177,7 @@ ARCHITECTURE Structure OF ReactionTimer IS
 					 P2stop  : OUT STD_LOGIC ;                 
 					 P1clear : OUT STD_LOGIC ;                    
 					 P2clear : OUT STD_LOGIC ;                    
-					 compare : OUT STD_LOGIC ;                   
+					 comparee: OUT STD_LOGIC ;                   
 					 statecode    : OUT STD_LOGIC_VECTOR( 3 downto 0 ) ;
 					 activeplayer : OUT STD_LOGIC 	) ;                
 		END COMPONENT ;
@@ -233,7 +233,7 @@ ARCHITECTURE Structure OF ReactionTimer IS
 		urst : SyncReset GENERIC MAP ( ACTIVELOW => TRUE )  
 							  PORT MAP	  ( clk       => CLOCK_50 ,         
 												 rawrst    => KEY(3) ,       
-												 reset     => resetsig )  
+												 reset     => resetsig ) ;  
 												 
 		uclr : SyncInput GENERIC MAP ( ACTIVELOW      => TRUE ,
 												 DEBOUNCECYCLES => DEBOUNCE ) 
@@ -273,7 +273,7 @@ ARCHITECTURE Structure OF ReactionTimer IS
 												speedselect => speedlatched ,
 												speed       => preclock ) ;
 	
-		SS : SelectSpeed GENERIC MAP ( STABLECYLCES => DEBOUNCE ) 
+		SS : SelectSpeed GENERIC MAP ( STABLECYCLES => DEBOUNCE ) 
 							  PORT MAP    ( clk          => CLOCK_50 ,
 												 reset        => resetsig ,
 												 speedselect  => SW(2 DOWNTO 0) ,
@@ -323,7 +323,7 @@ ARCHITECTURE Structure OF ReactionTimer IS
 											 startdigit => startdigit ,
 											 enable     => sequencerun ,
 											 stoptick   => sequencetick ,
-											 stop       => stopsig ,
+											 stop       => stoppulse ,
 											 digit      => digit ) ;
 													
 		CR1 : CaptureResult PORT MAP ( clk      => CLOCK_50 ,
@@ -373,7 +373,7 @@ ARCHITECTURE Structure OF ReactionTimer IS
 										  P2stop       => P2stop ,
 										  P1clear      => P1clear ,
 										  P2clear      => P2clear ,
-										  compare      => compare ,
+										  comparee     => compare ,
 										  statecode    => statecode ,
 										  activeplayer => activeplayer ) ;
 			
