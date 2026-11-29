@@ -31,7 +31,7 @@ ARCHITECTURE Behavior OF CompareScore IS
 		 SIGNAL uP2capture     : unsigned( 3 downto 0 );
 
 	-- for P1/P2 score calculations
-		 SIGNAL P1dif: unsigned( 3 downto 0 );
+		 SIGNAL P1dif : unsigned( 3 downto 0 );
 		 SIGNAL P2dif : unsigned( 3 downto 0 );
 
 	-- win condition signals

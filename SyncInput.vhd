@@ -17,8 +17,7 @@ ENTITY SyncInput IS
 		PORT ( clk        : IN  STD_LOGIC ;       -- main FPGA clock
 				 reset      : IN  STD_LOGIC ;       -- hard reset
 				 rawinput   : IN  STD_LOGIC ;       -- user's button presses
-				 cleaninput : OUT STD_LOGIC ;       -- button input after sync + condition
-				 inputclk   : OUT STD_LOGIC ) ;     -- cleaninput is synced to 1 clk pulse
+				 cleaninput : OUT STD_LOGIC ) ;     -- cleaninput is synced to 1 clk pulse
 				 
 END SyncInput ;
 
@@ -40,7 +39,6 @@ ARCHITECTURE Behavior OF SyncInput IS
 		SIGNAL state : statetype := RELEASE ;
 	
 	-- for player input and clock pulse
-		SIGNAL pressreg : STD_LOGIC := '0' ;
 		SIGNAL pulsereg : STD_LOGIC := '0' ;
 
 	BEGIN
@@ -78,52 +76,46 @@ ARCHITECTURE Behavior OF SyncInput IS
 	-- debounce, reset, and arm/release FSM
 		PROCESS ( clk )
 		BEGIN
-			IF rising_edge( clk ) THEN
-			
-			-- resets everything
-				IF ( reset = '1' ) THEN
-					debcount <= 0 ;
-					pressreg <= '0' ;
-					pulsereg <= '0' ;
-					state <= RELEASE ;
-				
-			-- pulse is set to 0 on every clock cycle unless a press is detected ( keeps press to 1 clock cycle )
-				ELSE
-					pulsereg <= '0' ;
-					
-					CASE state IS
-						
-						WHEN ARMED =>
-							IF FF2 = '1' THEN
-								pressreg <= '1' ;
-								pulsereg <= '1' ;
-								
-								debcount <= 0 ;
-								state <=  RELEASE ;
-							END IF ;
-							
-						WHEN RELEASE =>
-						
-							IF FF2 = '1' THEN
-								debcount <= 0 ;
-							ELSE
-								IF (debcount < (DEBOUNCECYCLES - 1) ) THEN
-									debcount <= debcount + 1 ;
-								ELSE
-									debcount <= 0 ;
-									pressreg <= '0' ;
-									state <= ARMED ;
-								END IF ;
-							END IF ;
-							
-					END CASE ;
-				
-				END IF ;
-			
-			END IF ;
+			 IF rising_edge( clk ) THEN
+
+				  IF ( reset = '1' ) THEN
+						debcount <= 0 ;
+						pulsereg <= '0' ;
+						state <= RELEASE ;
+
+				  ELSE
+						-- keeps each press to one clock cycle
+						pulsereg <= '0' ;
+
+						CASE state IS
+
+							 WHEN ARMED =>
+								  IF FF2 = '1' THEN
+										pulsereg <= '1' ;
+										debcount <= 0 ;
+										state <= RELEASE ;
+								  END IF ;
+
+							 WHEN RELEASE =>
+
+								  IF FF2 = '1' THEN
+										debcount <= 0 ;
+								  ELSE
+										IF ( debcount < (DEBOUNCECYCLES - 1) ) THEN
+											 debcount <= debcount + 1 ;
+										ELSE
+											 debcount <= 0 ;
+											 state <= ARMED ;
+										END IF ;
+								  END IF ;
+
+						END CASE ;
+
+				  END IF ;
+
+			 END IF ;
 		END PROCESS ;
 		
-		cleaninput <= pressreg ;
-		inputclk   <= pulsereg ;
+		cleaninput <= pulsereg ;
 		
 END Behavior ;

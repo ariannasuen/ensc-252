@@ -20,13 +20,19 @@ ENTITY DisplayLogic IS
 			  activeplayer  : IN  STD_LOGIC;                         -- P1 = 0, P2 = 1
 			  speed			 : IN  STD_LOGIC_VECTOR( 2 downto 0 ) ;   -- later connected to SW[2..0]
 			  target        : IN  STD_LOGIC_VECTOR( 3 downto 0 ) ;
-			  P1score       : IN  STD_LOGIC_VECTOR( 3 downto 0 ) ;   -- calculated from | P1result - target |
-			  P2score       : IN  STD_LOGIC_VECTOR( 3 downto 0 ) ;   -- calculated from | P2result - target |
+			  P1win         : IN  STD_LOGIC ;
+			  P2win         : IN  STD_LOGIC ;
+			  tie           : IN  STD_LOGIC ;
 			  P1capture     : IN  STD_LOGIC_VECTOR( 3 downto 0 ) ;   -- P1 captured digit in binary
 			  P2capture     : IN  STD_LOGIC_VECTOR( 3 downto 0 ) ;   -- P2 captured digit in binary
 			  statecode     : IN  STD_LOGIC_VECTOR( 3 downto 0 ) ;   -- connects to MainFSM's states
 			  sequence      : IN  STD_LOGIC_VECTOR( 3 downto 0 ) ;   -- connects counter sequence to LEDR[9..0]
-			  
+			  P1valid       : IN STD_LOGIC ;
+			  P2valid       : IN STD_LOGIC ;
+			  P1score       : IN STD_LOGIC_VECTOR( 3 downto 0 ) ;
+			  P2score       : IN STD_LOGIC_VECTOR( 3 downto 0 ) ;
+			  invalidspeed  : IN STD_LOGIC ;
+			  speedreject   : IN STD_LOGIC ;
 			  disp0         : OUT STD_LOGIC_VECTOR( 6 downto 0 ) ;   -- later connected to HEX(0)
 			  disp1         : OUT STD_LOGIC_VECTOR( 6 downto 0 ) ;   -- later connected to HEX(1)
 			  disp2         : OUT STD_LOGIC_VECTOR( 6 downto 0 ) ;   -- later connected to HEX(2)
@@ -92,115 +98,145 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 		-- "0100" = P2PLAY
 		-- "1100" - P2RESULT
 		-- "1101" = COMPARE
-		PROCESS ( statecode )
+		PROCESS ( statecode , reset )
 		BEGIN
-			CASE statecode IS
-				WHEN "0000" =>
-					startdisp   <= '1' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-				WHEN "0001" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '1' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-				WHEN "0011" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '1' ;
-					readydisp   <= '0' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-				WHEN "0010" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '1' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-		-- needed?
-				WHEN "0110" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '1' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-				WHEN "0111" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '1' ;
-					comparedisp <= '0' ;
-				WHEN "0101" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '1' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-		-- needed??
-				WHEN "0100" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '1' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-				WHEN "1100" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '1' ;
-					comparedisp <= '0' ;
-				WHEN "1101" =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '1' ;
-			-- initializes displays to be  off when invalid state
-				WHEN OTHERS =>
-					startdisp   <= '0' ;
-					speeddisp   <= '0' ;
-					targetdisp  <= '0' ;
-					readydisp   <= '0' ;
-					playdisp    <= '0' ;
-					resultdisp  <= '0' ;
-					comparedisp <= '0' ;
-			END CASE ;
+		
+			IF ( reset = '0' ) THEN
+			
+				CASE statecode IS
+					WHEN "0000" =>
+						startdisp   <= '1' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+					WHEN "0001" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '1' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+					WHEN "0011" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '1' ;
+						readydisp   <= '0' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+					WHEN "0010" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '1' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+			-- needed?
+					WHEN "0110" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '1' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+					WHEN "0111" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '1' ;
+						comparedisp <= '0' ;
+					WHEN "0101" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '1' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+			-- needed??
+					WHEN "0100" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '1' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+					WHEN "1100" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '1' ;
+						comparedisp <= '0' ;
+					WHEN "1101" =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '1' ;
+				-- initializes displays to be  off when invalid state
+					WHEN OTHERS =>
+						startdisp   <= '0' ;
+						speeddisp   <= '0' ;
+						targetdisp  <= '0' ;
+						readydisp   <= '0' ;
+						playdisp    <= '0' ;
+						resultdisp  <= '0' ;
+						comparedisp <= '0' ;
+				END CASE ;
+				
+			ELSE
+					   startdisp   <= '0' ;
+					   speeddisp   <= '0' ;
+					   targetdisp  <= '0' ;
+					   readydisp   <= '0' ;
+					   playdisp    <= '0' ;
+					   resultdisp  <= '0' ;
+					   comparedisp <= '0' ;
+			END IF ;
 		END PROCESS ;
 			
+		
 	PROCESS ( clk )
 	BEGIN
-		IF rising_edge( clk ) THEN
-		
+		 IF rising_edge( clk ) THEN
+
+			IF ( reset = '1' ) THEN
+            code5 <= "11011" ; -- blank
+            code4 <= "11011" ;
+            code3 <= "11011" ;
+            code2 <= "11011" ;
+            code1 <= "11011" ;
+            code0 <= "11011" ;
+			ELSE
+
 			-- speed select
 				IF ( startdisp = '1' ) THEN
-					code5 <= "10011" ; -- S
-					code4 <= "10001" ; -- P
-					code3 <= "11000" ; -- =
-					code2 <= "10111" ; -- dash
-					code1 <= "10111" ; -- dash
-					code0 <= "10111" ; -- dash
+					 code5 <= "10011" ; -- S
+					 code4 <= "10001" ; -- P
+					 code3 <= "11000" ; -- =
+
+					 IF ( invalidspeed = '1' ) THEN
+						  code2 <= "01011" ; -- E
+						  code1 <= "10010" ; -- r
+						  code0 <= "10010" ; -- r
+					 ELSE
+						  code2 <= "10111" ; -- dash
+						  code1 <= "10111" ; -- dash
+						  code0 <= "10111" ; -- dash
+					 END IF ;
 				END IF ;
 				
 			-- speed display
@@ -252,69 +288,80 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 					code0 <= "10110" ; -- Y
 				END IF ;
 				
-			-- player result
+			-- player resultlt
 				IF ( resultdisp = '1' ) THEN
-					code5 <= "10001" ; -- P
-					
-						IF ( activeplayer = '0' ) THEN
-							code4 <= "00001" ; -- 1
-							code0 <= '0' & P1capture ;
-						ELSIF (activeplayer = '1' ) THEN
-							code4 <= "00010" ; -- 2
-							code0 <= '0' & P2capture ;
-						ELSE
-							code4 <= "10111" ; -- dash
-							code0 <= "10111" ; -- dash 
-						END IF ;
-						
-					code3 <= "01100" ; -- g
-					code2 <= "10000" ; -- o
-					code1 <= "10100" ; -- t
+					 code5 <= "10001" ; -- P
+
+					 IF ( activeplayer = '0' ) THEN
+						  code4 <= "00001" ; -- 1
+
+						  IF ( P1valid = '1' ) THEN
+								code0 <= '0' & P1capture ;
+						  ELSE
+								code0 <= "10111" ; -- dash
+						  END IF ;
+
+					 ELSIF ( activeplayer = '1' ) THEN
+						  code4 <= "00010" ; -- 2
+
+						  IF ( P2valid = '1' ) THEN
+								code0 <= '0' & P2capture ;
+						  ELSE
+								code0 <= "10111" ; -- dash
+						  END IF ;
+
+					 ELSE
+						  code4 <= "10111" ;
+						  code0 <= "10111" ;
+					 END IF ;
+
+					 code3 <= "01100" ; -- g
+					 code2 <= "10000" ; -- o
+					 code1 <= "10100" ; -- t
 				END IF ;
-					
+				
 			-- end conditions
 				IF ( comparedisp = '1' ) THEN
 					code5 <= "10001" ; -- P
 					
-						IF ( P1score /= P2score ) THEN
-						
-							IF ( unsigned(P1score) > unsigned(P2score) ) THEN
-								code4 <= "00001" ; -- 1
-							ELSIF ( unsigned(P2score) > unsigned(P1score) ) THEN
-								code4 <= "00010" ; -- 2
-							END IF ;
-							
+						IF ( P1win = '1' ) THEN
+							code4 <= "00001" ; -- 1
 							code3 <= "01110" ; -- L 
 							code2 <= "10101" ; -- U
 							code1 <= "01101" ; -- I
 							code0 <= "01111" ; -- N
-						
-						ELSE
+						ELSIF ( P2win = '1' ) THEN
+							code4 <= "00010" ; -- 2
+							code3 <= "01110" ; -- L 
+							code2 <= "10101" ; -- U
+							code1 <= "01101" ; -- I
+							code0 <= "01111" ; -- N
+						ELSIF ( tie = '1' ) THEN
 							code4 <= "00001" ; -- 1
 							code3 <= "00010" ; -- 2
 							code2 <= "10100" ; -- t
 							code1 <= "01101" ; -- I
 							code0 <= "01011" ; -- E
-							
+						ELSE
+							code4 <= "11011" ; -- blank
+							code3 <= "11011" ; -- blank
+							code2 <= "11011" ; -- blank
+							code1 <= "11011" ; -- blank
+							code0 <= "11011" ; -- blank			
 						END IF ;
 				END IF ;
 				
-		ELSE
-			code5 <= "11001" ; -- blank
-			code4 <= "11001" ; -- blank
-			code3 <= "11001" ; -- blank
-			code2 <= "11001" ; -- blank
-			code1 <= "11001" ; -- blank
-			code0 <= "11001" ; -- blank
+
+			END IF ;
 		END IF ;
 	END PROCESS ;
 		
 		
 	-- for LEDR implementation
 		-- sequence = 0-9 in binary
-	PROCESS ( playdisp , sequence )
+	PROCESS ( playdisp , sequence, reset )
 	BEGIN
-		IF ( playdisp = '1' ) THEN
+		IF ( playdisp = '1' AND reset = '0' ) THEN
 			ledrsig <= (others => '0') ;
 			
 			CASE sequence IS

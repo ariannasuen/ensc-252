@@ -17,7 +17,7 @@ ENTITY SelectSpeed IS
 				 speedselect  : IN  STD_LOGIC_VECTOR( 2 downto 0 ) ; -- raw player input, from ClockSpeed, later connected to SW[2..0]
 				 latch        : IN  STD_LOGIC ;                      -- connects to MainFSM states
 				 validspeed   : OUT STD_LOGIC ;                      -- '1' for one-hot encoded states
-				 invalidspeed : OUt STD_LOGIC ;                      -- '1' for invalid states
+				 invalidspeed : OUT STD_LOGIC ;                      -- '1' for invalid states
 				 syncspeed    : OUT STD_LOGIC_VECTOR( 2 downto 0 ) ; -- synced/cleaned up playerinput
 				 speedlatch   : OUT STD_LOGIC_VECTOR( 2 downto 0 ) ; -- speed saved for the whole game
 				 
@@ -65,6 +65,7 @@ ARCHITECTURE Behavior OF SelectSpeed IS
 					IF ( FF2 /= rawinput ) THEN
 						rawinput <= FF2 ;
 						stablecount <= 0 ;
+						ready <= '0' ;
 					ELSE
 						
 						IF ( stablecount < (STABLECYCLES - 1) ) THEN
