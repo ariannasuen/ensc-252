@@ -8,7 +8,6 @@
 -- and project test requirements; review and attribution required.
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 
 entity tb_SegDecoder is end tb_SegDecoder;
 architecture test of tb_SegDecoder is
@@ -28,28 +27,26 @@ architecture test of tb_SegDecoder is
     signal d : std_logic_vector(4 downto 0) := "00000";
     signal y : std_logic_vector(6 downto 0);
 
+    type binary5_table is array (0 to 31) of std_logic_vector(4 downto 0);
+    constant binary5 : binary5_table := (
+        "00000", "00001", "00010", "00011", "00100", "00101", "00110", "00111",
+        "01000", "01001", "01010", "01011", "01100", "01101", "01110", "01111",
+        "10000", "10001", "10010", "10011", "10100", "10101", "10110", "10111",
+        "11000", "11001", "11010", "11011", "11100", "11101", "11110", "11111");
+
 begin
     clk <= not clk after PERIOD/2 when not finished else '0';
     dut : entity work.SegDecoder port map(d,y);
     stimulus : process
         variable errors : natural := 0;
-        procedure check(ok : boolean; msg : string) is
-        begin
-            assert ok report msg severity error;
-            if not ok then errors := errors + 1; end if;
-        end procedure;
-        procedure cycles(n : natural := 1) is
-        begin
-            for i in 1 to n loop
-                wait until rising_edge(clk);
-                wait for 1 ns;
-            end loop;
-        end procedure;
-
+        variable passed : boolean;
     begin
         for i in 0 to 31 loop
-            d <= std_logic_vector(to_unsigned(i,5)); wait for 20 ns;
-            check(y = glyph(i), "Glyph code " & integer'image(i) & " mismatch");
+            d <= binary5(i);
+            wait for 20 ns;
+            passed := y = glyph(i);
+            assert passed report "Glyph code " & integer'image(i) & " mismatch" severity error;
+            if not passed then errors := errors + 1; end if;
         end loop;
         report "M has no code assigned; select and document an encoding before adding its assertion" severity warning;
         if errors = 0 then

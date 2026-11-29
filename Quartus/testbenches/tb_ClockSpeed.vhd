@@ -8,7 +8,6 @@
 -- and project test requirements; review and attribution required.
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 
 entity tb_ClockSpeed is end tb_ClockSpeed;
 architecture test of tb_ClockSpeed is
@@ -26,7 +25,7 @@ begin
         port map (clk, reset, run_en, sel, raw_speed);
     -- Same edge detector as ReactionTimer; raw_speed is NOT a tick.
     process(clk) begin
-        if rising_edge(clk) then
+        if clk'event and clk = '1' then
             if reset = '1' or run_en = '0' then previous <= '0';
             else previous <= raw_speed; end if;
         end if;
@@ -34,47 +33,134 @@ begin
     tick <= raw_speed and not previous and run_en;
     stimulus : process
         variable errors : natural := 0;
-        procedure check(ok : boolean; msg : string) is
-        begin
-            assert ok report msg severity error;
-            if not ok then errors := errors + 1; end if;
-        end procedure;
-        procedure cycles(n : natural := 1) is
-        begin
-            for i in 1 to n loop
-                wait until rising_edge(clk);
-                wait for 1 ns;
-            end loop;
-        end procedure;
-        procedure test_speed(code : std_logic_vector(2 downto 0); interval : positive) is
-            variable last, count : natural := 0;
-            variable prev_tick : std_logic := '0';
-        begin
-            run_en <= '0'; sel <= code; cycles(3);
-            check(raw_speed = '0' and tick = '0', "Disable did not clear");
-            run_en <= '1';
-            for i in 1 to 3*interval loop
-                cycles;
-                check(not (tick = '1' and prev_tick = '1'), "Tick wider than one clock");
-                if tick = '1' then
-                    if count = 0 then
-                        check(i = interval, "First tick must follow full interval (known bit-counter mismatch)");
-                    else check(i-last = interval, "Incorrect recurring interval"); end if;
-                    count := count + 1; last := i;
-                end if;
-                prev_tick := tick;
-            end loop;
-            check(count >= 2, "Missing ticks");
-            run_en <= '0'; cycles(3); check(raw_speed = '0' and tick = '0', "Disable/reset counter");
-        end procedure;
-
+        variable test_code : std_logic_vector(2 downto 0);
+        variable test_interval : positive;
+        variable test_speed_last : natural;
+        variable test_speed_count : natural;
+        variable test_speed_prev_tick : std_logic;
+        variable passed : boolean;
     begin
-        cycles(2); reset <= '0';
-        test_speed("001", 16); test_speed("010", 8); test_speed("100", 4);
-        test_speed("111", 8); -- documented medium fallback
-        sel <= "001"; run_en <= '1'; cycles(3); reset <= '1'; cycles;
-        check(raw_speed = '0' and tick = '0', "Mid-count reset");
-        reset <= '0'; run_en <= '0'; cycles(3); test_speed("001",16);
+        for clock_cycle in 1 to 2 loop
+            wait until clk = '1'; wait for 1 ns;
+        end loop;
+        reset <= '0';
+        for speed_number in 1 to 4 loop
+            case speed_number is
+                when 1 =>
+                    test_code := "001";
+                    test_interval := 16;
+                when 2 =>
+                    test_code := "010";
+                    test_interval := 8;
+                when 3 =>
+                    test_code := "100";
+                    test_interval := 4;
+                when others =>
+                    test_code := "111";
+                    test_interval := 8;
+            end case;
+            -- Test speed
+            test_speed_last := 0;
+            test_speed_count := 0;
+            test_speed_prev_tick := '0';
+            run_en <= '0';
+            sel <= test_code;
+            for clock_cycle in 1 to 3 loop
+                wait until clk = '1'; wait for 1 ns;
+            end loop;
+            passed := raw_speed = '0' and tick = '0';
+            assert passed report "Disable did not clear" severity error;
+            if not passed then errors := errors + 1; end if;
+            run_en <= '1';
+            for i in 1 to 3*test_interval loop
+                wait until clk = '1'; wait for 1 ns;
+                passed := not (tick = '1' and test_speed_prev_tick = '1');
+                assert passed report "Tick wider than one clock" severity error;
+                if not passed then errors := errors + 1; end if;
+                if tick = '1' then
+                    if test_speed_count = 0 then
+                        passed := i = test_interval;
+                        assert passed report "First tick must follow full interval (known bit-counter mismatch)" severity error;
+                        if not passed then errors := errors + 1; end if;
+                    else
+                        passed := i-test_speed_last = test_interval;
+                        assert passed report "Incorrect recurring interval" severity error;
+                        if not passed then errors := errors + 1; end if;
+                    end if;
+                    test_speed_count := test_speed_count + 1;
+                    test_speed_last := i;
+                end if;
+                test_speed_prev_tick := tick;
+            end loop;
+            passed := test_speed_count >= 2;
+            assert passed report "Missing ticks" severity error;
+            if not passed then errors := errors + 1; end if;
+            run_en <= '0';
+            for clock_cycle in 1 to 3 loop
+                wait until clk = '1'; wait for 1 ns;
+            end loop;
+            passed := raw_speed = '0' and tick = '0';
+            assert passed report "Disable/reset counter" severity error;
+            if not passed then errors := errors + 1; end if;
+        end loop;
+        sel <= "001";
+        run_en <= '1';
+        for clock_cycle in 1 to 3 loop
+            wait until clk = '1'; wait for 1 ns;
+        end loop;
+        reset <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := raw_speed = '0' and tick = '0';
+        assert passed report "Mid-count reset" severity error;
+        if not passed then errors := errors + 1; end if;
+        reset <= '0';
+        run_en <= '0';
+        for clock_cycle in 1 to 3 loop
+            wait until clk = '1'; wait for 1 ns;
+        end loop;
+        -- Test speed
+        test_speed_last := 0;
+        test_speed_count := 0;
+        test_speed_prev_tick := '0';
+        run_en <= '0';
+        sel <= "001";
+        for clock_cycle in 1 to 3 loop
+            wait until clk = '1'; wait for 1 ns;
+        end loop;
+        passed := raw_speed = '0' and tick = '0';
+        assert passed report "Disable did not clear" severity error;
+        if not passed then errors := errors + 1; end if;
+        run_en <= '1';
+        for i in 1 to 3*16 loop
+            wait until clk = '1'; wait for 1 ns;
+            passed := not (tick = '1' and test_speed_prev_tick = '1');
+            assert passed report "Tick wider than one clock" severity error;
+            if not passed then errors := errors + 1; end if;
+            if tick = '1' then
+                if test_speed_count = 0 then
+                    passed := i = 16;
+                    assert passed report "First tick must follow full interval (known bit-counter mismatch)" severity error;
+                    if not passed then errors := errors + 1; end if;
+                else
+                    passed := i-test_speed_last = 16;
+                    assert passed report "Incorrect recurring interval" severity error;
+                    if not passed then errors := errors + 1; end if;
+                end if;
+                test_speed_count := test_speed_count + 1;
+                test_speed_last := i;
+            end if;
+            test_speed_prev_tick := tick;
+        end loop;
+        passed := test_speed_count >= 2;
+        assert passed report "Missing ticks" severity error;
+        if not passed then errors := errors + 1; end if;
+        run_en <= '0';
+        for clock_cycle in 1 to 3 loop
+            wait until clk = '1'; wait for 1 ns;
+        end loop;
+        passed := raw_speed = '0' and tick = '0';
+        assert passed report "Disable/reset counter" severity error;
+        if not passed then errors := errors + 1; end if;
         if errors = 0 then
             report "tb_ClockSpeed: PASS" severity note;
         else

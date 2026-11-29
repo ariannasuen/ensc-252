@@ -8,7 +8,6 @@
 -- and project test requirements; review and attribution required.
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 
 entity tb_SyncReset is end tb_SyncReset;
 architecture test of tb_SyncReset is
@@ -24,31 +23,45 @@ begin
         port map (clk => clk, rawrst => rawrst, reset => rst);
     stimulus : process
         variable errors : natural := 0;
-        procedure check(ok : boolean; msg : string) is
-        begin
-            assert ok report msg severity error;
-            if not ok then errors := errors + 1; end if;
-        end procedure;
-        procedure cycles(n : natural := 1) is
-        begin
-            for i in 1 to n loop
-                wait until rising_edge(clk);
-                wait for 1 ns;
-            end loop;
-        end procedure;
-
+        variable passed : boolean;
     begin
         wait for 1 ns;
-        check(rst = '1', "Power-up reset must assert without a press");
-        cycles; check(rst = '1', "Release edge 1");
-        cycles; check(rst = '0', "Release edge 2");
-        wait for 3 ns; rawrst <= '0'; wait for 1 ns;
-        check(rst = '1', "Asynchronous assertion before next clock");
-        rawrst <= '1'; cycles; check(rst = '1', "First release clock");
-        rawrst <= '0'; wait for 2 ns;
-        check(rst = '1', "Release bounce must not deassert reset");
-        rawrst <= '1'; cycles; check(rst = '1', "Bounce restarts synchronizer");
-        cycles; check(rst = '0', "Second stable clock releases reset");
+        passed := rst = '1';
+        assert passed report "Power-up reset must assert without a press" severity error;
+        if not passed then errors := errors + 1; end if;
+        wait until clk = '1'; wait for 1 ns;
+        passed := rst = '1';
+        assert passed report "Release edge 1" severity error;
+        if not passed then errors := errors + 1; end if;
+        wait until clk = '1'; wait for 1 ns;
+        passed := rst = '0';
+        assert passed report "Release edge 2" severity error;
+        if not passed then errors := errors + 1; end if;
+        wait for 3 ns;
+        rawrst <= '0';
+        wait for 1 ns;
+        passed := rst = '1';
+        assert passed report "Asynchronous assertion before next clock" severity error;
+        if not passed then errors := errors + 1; end if;
+        rawrst <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := rst = '1';
+        assert passed report "First release clock" severity error;
+        if not passed then errors := errors + 1; end if;
+        rawrst <= '0';
+        wait for 2 ns;
+        passed := rst = '1';
+        assert passed report "Release bounce must not deassert reset" severity error;
+        if not passed then errors := errors + 1; end if;
+        rawrst <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := rst = '1';
+        assert passed report "Bounce restarts synchronizer" severity error;
+        if not passed then errors := errors + 1; end if;
+        wait until clk = '1'; wait for 1 ns;
+        passed := rst = '0';
+        assert passed report "Second stable clock releases reset" severity error;
+        if not passed then errors := errors + 1; end if;
         if errors = 0 then
             report "tb_SyncReset: PASS" severity note;
         else

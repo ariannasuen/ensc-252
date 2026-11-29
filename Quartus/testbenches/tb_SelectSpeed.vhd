@@ -8,7 +8,6 @@
 -- and project test requirements; review and attribution required.
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 
 entity tb_SelectSpeed is end tb_SelectSpeed;
 architecture test of tb_SelectSpeed is
@@ -21,46 +20,70 @@ architecture test of tb_SelectSpeed is
     signal valid, invalid : std_logic;
     signal live, saved : std_logic_vector(2 downto 0);
 
+    type binary3_table is array (0 to 7) of std_logic_vector(2 downto 0);
+    constant binary3 : binary3_table := (
+        "000", "001", "010", "011", "100", "101", "110", "111");
+
 begin
     clk <= not clk after PERIOD/2 when not finished else '0';
     dut : entity work.SelectSpeed generic map (STABLECYCLES => 4)
         port map (clk, reset, sw, latch_en, valid, invalid, live, saved);
     stimulus : process
         variable errors : natural := 0;
-        procedure check(ok : boolean; msg : string) is
-        begin
-            assert ok report msg severity error;
-            if not ok then errors := errors + 1; end if;
-        end procedure;
-        procedure cycles(n : natural := 1) is
-        begin
-            for i in 1 to n loop
-                wait until rising_edge(clk);
-                wait for 1 ns;
-            end loop;
-        end procedure;
-
+        variable passed : boolean;
     begin
-        cycles(2); reset <= '0';
+        for clock_cycle in 1 to 2 loop
+            wait until clk = '1'; wait for 1 ns;
+        end loop;
+        reset <= '0';
         for i in 0 to 7 loop
-            sw <= std_logic_vector(to_unsigned(i,3)); cycles(9);
+            sw <= binary3(i);
+            for clock_cycle in 1 to 9 loop
+                wait until clk = '1'; wait for 1 ns;
+            end loop;
             if i = 1 or i = 2 or i = 4 then
-                check(valid = '1' and invalid = '0', "One-hot code rejected");
-                latch_en <= '1'; cycles; latch_en <= '0';
-                check(saved = sw, "Valid selection not latched");
+                passed := valid = '1' and invalid = '0';
+                assert passed report "One-hot code rejected" severity error;
+                if not passed then errors := errors + 1; end if;
+                latch_en <= '1';
+                wait until clk = '1'; wait for 1 ns;
+                latch_en <= '0';
+                passed := saved = sw;
+                assert passed report "Valid selection not latched" severity error;
+                if not passed then errors := errors + 1; end if;
             else
-                check(valid = '0' and invalid = '1', "Invalid speed not flagged");
-                latch_en <= '1'; cycles; latch_en <= '0';
+                passed := valid = '0' and invalid = '1';
+                assert passed report "Invalid speed not flagged" severity error;
+                if not passed then errors := errors + 1; end if;
+                latch_en <= '1';
+                wait until clk = '1'; wait for 1 ns;
+                latch_en <= '0';
             end if;
         end loop;
-        check(saved = "100", "Invalid latch or switch changes altered saved speed");
-        sw <= "001"; cycles(9);
-        sw <= "011"; cycles; sw <= "010";
-        for i in 1 to 9 loop
-            cycles; check(invalid = '0', "Transient invalid code was flagged");
+        passed := saved = "100";
+        assert passed report "Invalid latch or switch changes altered saved speed" severity error;
+        if not passed then errors := errors + 1; end if;
+        sw <= "001";
+        for clock_cycle in 1 to 9 loop
+            wait until clk = '1'; wait for 1 ns;
         end loop;
-        check(valid = '1' and live = "010" and saved = "100", "Stable switch update or latch isolation");
-        reset <= '1'; cycles; check(saved = "001", "Reset default must be easy");
+        sw <= "011";
+        wait until clk = '1'; wait for 1 ns;
+        sw <= "010";
+        for i in 1 to 9 loop
+            wait until clk = '1'; wait for 1 ns;
+            passed := invalid = '0';
+            assert passed report "Transient invalid code was flagged" severity error;
+            if not passed then errors := errors + 1; end if;
+        end loop;
+        passed := valid = '1' and live = "010" and saved = "100";
+        assert passed report "Stable switch update or latch isolation" severity error;
+        if not passed then errors := errors + 1; end if;
+        reset <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := saved = "001";
+        assert passed report "Reset default must be easy" severity error;
+        if not passed then errors := errors + 1; end if;
         if errors = 0 then
             report "tb_SelectSpeed: PASS" severity note;
         else

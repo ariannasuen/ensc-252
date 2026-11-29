@@ -8,7 +8,6 @@
 -- and project test requirements; review and attribution required.
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 
 entity tb_CaptureResult is end tb_CaptureResult;
 architecture test of tb_CaptureResult is
@@ -26,33 +25,59 @@ begin
     p2 : entity work.CaptureResult port map (clk, reset, clr2, flag2, stop, digit, d2, v2);
     stimulus : process
         variable errors : natural := 0;
-        procedure check(ok : boolean; msg : string) is
-        begin
-            assert ok report msg severity error;
-            if not ok then errors := errors + 1; end if;
-        end procedure;
-        procedure cycles(n : natural := 1) is
-        begin
-            for i in 1 to n loop
-                wait until rising_edge(clk);
-                wait for 1 ns;
-            end loop;
-        end procedure;
-
+        variable passed : boolean;
     begin
-        cycles; reset <= '0'; digit <= "0111"; stop <= '1'; cycles;
-        check(v1 = '0' and v2 = '0', "Unflagged stop captured");
-        flag1 <= '1'; cycles; check(d1 = "0111" and v1 = '1', "P1 capture");
-        stop <= '0'; digit <= "0010"; cycles; check(d1 = "0111", "Input changed saved result");
-        stop <= '1'; flag2 <= '1'; cycles;
-        check(d1 = "0111" and v1 = '1', "Second capture overwritten");
-        check(d2 = "0010" and v2 = '1', "P2 capture");
-        clr2 <= '1'; cycles;
-        check(d2 = "0000" and v2 = '0', "Clear must beat capture");
-        check(d1 = "0111" and v1 = '1', "P2 clear affected P1");
-        stop <= '0'; clr1 <= '1'; cycles; check(d1 = "0000" and v1 = '0', "Clear alone");
-        clr1 <= '0'; clr2 <= '0'; stop <= '1'; cycles;
-        reset <= '1'; cycles; check(d1 = "0000" and d2 = "0000" and v1 = '0' and v2 = '0', "Reset beats capture");
+        wait until clk = '1'; wait for 1 ns;
+        reset <= '0';
+        digit <= "0111";
+        stop <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := v1 = '0' and v2 = '0';
+        assert passed report "Unflagged stop captured" severity error;
+        if not passed then errors := errors + 1; end if;
+        flag1 <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := d1 = "0111" and v1 = '1';
+        assert passed report "P1 capture" severity error;
+        if not passed then errors := errors + 1; end if;
+        stop <= '0';
+        digit <= "0010";
+        wait until clk = '1'; wait for 1 ns;
+        passed := d1 = "0111";
+        assert passed report "Input changed saved result" severity error;
+        if not passed then errors := errors + 1; end if;
+        stop <= '1';
+        flag2 <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := d1 = "0111" and v1 = '1';
+        assert passed report "Second capture overwritten" severity error;
+        if not passed then errors := errors + 1; end if;
+        passed := d2 = "0010" and v2 = '1';
+        assert passed report "P2 capture" severity error;
+        if not passed then errors := errors + 1; end if;
+        clr2 <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := d2 = "0000" and v2 = '0';
+        assert passed report "Clear must beat capture" severity error;
+        if not passed then errors := errors + 1; end if;
+        passed := d1 = "0111" and v1 = '1';
+        assert passed report "P2 clear affected P1" severity error;
+        if not passed then errors := errors + 1; end if;
+        stop <= '0';
+        clr1 <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := d1 = "0000" and v1 = '0';
+        assert passed report "Clear alone" severity error;
+        if not passed then errors := errors + 1; end if;
+        clr1 <= '0';
+        clr2 <= '0';
+        stop <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        reset <= '1';
+        wait until clk = '1'; wait for 1 ns;
+        passed := d1 = "0000" and d2 = "0000" and v1 = '0' and v2 = '0';
+        assert passed report "Reset beats capture" severity error;
+        if not passed then errors := errors + 1; end if;
         if errors = 0 then
             report "tb_CaptureResult: PASS" severity note;
         else
