@@ -1,21 +1,54 @@
--- File: tb_TopDebounce.vhd
--- Group: 40
--- Authors: [actual group members who revise and verify this draft]
--- Purpose: Self-checking verification of TopDebounce.
--- Responsibility: The named authors are responsible for this code
--- and can explain its design, implementation, and verification.
--- Adapted material: ChatGPT-generated testbench draft based on supplied RTL
--- and project test requirements; review and attribution required.
-library ieee;
-use ieee.std_logic_1164.all;
+LIBRARY ieee;
+USE ieee.std_logic_1164.all;
 
-entity tb_TopDebounce is end tb_TopDebounce;
-architecture test of tb_TopDebounce is
-    constant PERIOD : time := 20 ns;
-    signal clk : std_logic := '0';
-    signal finished : boolean := false;
-    type glyph_table is array(0 to 31) of std_logic_vector(6 downto 0);
-    constant glyph : glyph_table := (
+ENTITY tb_TopDebounce IS
+END tb_TopDebounce ;
+
+ARCHITECTURE test OF tb_TopDebounce IS
+
+    COMPONENT ReactionTimer IS
+        GENERIC ( EASYSPEED   : POSITIVE                        := 24 ;
+                  MEDIUMSPEED : POSITIVE                        := 23 ;
+                  HARDSPEED   : POSITIVE                        := 22 ;
+                  DEBOUNCE    : POSITIVE                        := 500_000 ;
+                  HOLDCYCLES  : POSITIVE                        := 75_000_000 ;
+                  LFSRSEED    : STD_LOGIC_VECTOR( 15 DOWNTO 0 ) := "1010110011100001" ) ;
+        PORT    ( CLOCK_50 : IN  STD_LOGIC ;
+                  KEY      : IN  STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+                  SW       : IN  STD_LOGIC_VECTOR( 9 DOWNTO 0 ) ;
+                  LEDR     : OUT STD_LOGIC_VECTOR( 9 DOWNTO 0 ) ;
+                  HEX0     : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+                  HEX1     : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+                  HEX2     : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+                  HEX3     : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+                  HEX4     : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+                  HEX5     : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ) ;
+    END COMPONENT ;
+
+    COMPONENT SyncInput IS
+        GENERIC ( ACTIVELOW      : BOOLEAN  := TRUE ;
+                  DEBOUNCECYCLES : POSITIVE := 500_000 ) ;
+        PORT    ( clk        : IN  STD_LOGIC ;
+                  reset      : IN  STD_LOGIC ;
+                  rawinput   : IN  STD_LOGIC ;
+                  cleaninput : OUT STD_LOGIC ) ;
+    END COMPONENT ;
+
+    -- Types
+    TYPE glyph_table IS ARRAY( 0 TO 31 ) OF STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+    TYPE led_table IS ARRAY ( 0 TO 9 ) OF STD_LOGIC_VECTOR( 9 DOWNTO 0 ) ;
+
+    -- Constants
+    CONSTANT PERIOD   : TIME := 20 ns ;
+    CONSTANT EASY_BIT : POSITIVE := 24 ;
+    CONSTANT MED_BIT  : POSITIVE := 23 ;
+    CONSTANT HARD_BIT : POSITIVE := 22 ;
+    CONSTANT DB       : POSITIVE := 500_000 ;
+    CONSTANT HC       : POSITIVE := 75_000_000 ;
+    CONSTANT LIMIT    : TIME := 12 sec ;
+
+    -- Binary lookup tables
+    CONSTANT glyph : glyph_table := (
         "1000000", "1111001", "0100100", "0110000",
         "0011001", "0010010", "0000010", "1111000",
         "0000000", "0011000", "0001000", "0000110",
@@ -23,300 +56,395 @@ architecture test of tb_TopDebounce is
         "0011100", "0001100", "0101111", "0010010",
         "1001110", "1000001", "0011001", "0111111",
         "0110111", "0100001", "0001001", "1111111",
-        "1111111", "1111111", "1111111", "1111111");
-    constant EASY_BIT : positive := 24;
-    constant MED_BIT : positive := 23;
-    constant HARD_BIT : positive := 22;
-    constant DB : positive := 500_000;
-    constant HC : positive := 75_000_000;
-    constant LIMIT : time := 12 sec;
-    signal key : std_logic_vector(3 downto 0) := "1111";
-    signal sw : std_logic_vector(9 downto 0) := "0000000001";
-    signal leds : std_logic_vector(9 downto 0);
-    signal h0,h1,h2,h3,h4,h5 : std_logic_vector(6 downto 0);
-    signal hexbus : std_logic_vector(41 downto 0);
-    signal hex_digit, current_led : integer := -1;
-    signal debounce_reset : std_logic := '1';
-    signal debounce_raw : std_logic := '1';
-    signal debounce_pulse : std_logic;
+        "1111111", "1111111", "1111111", "1111111") ;
 
-    type led_table is array (0 to 9) of std_logic_vector(9 downto 0);
-    constant led_pattern : led_table := (
-        "0000000001", "0000000010", "0000000100", "0000001000", "0000010000", "0000100000", "0001000000", "0010000000", "0100000000", "1000000000");
+    CONSTANT led_pattern : led_table := (
+        "0000000001", "0000000010", "0000000100", "0000001000", "0000010000", "0000100000", "0001000000", "0010000000", "0100000000", "1000000000") ;
 
-    -- Expected active-low HEX screens (HEX5 through HEX0).
-    constant SCREEN_BLANK : std_logic_vector(41 downto 0) := glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27);
-    constant SCREEN_EASY : std_logic_vector(41 downto 0) := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(10) & glyph(19);
-    constant SCREEN_MEDIUM : std_logic_vector(41 downto 0) := glyph(19) & glyph(17) & glyph(24) & glyph(15) & glyph(11) & glyph(25);
-    constant SCREEN_HARD : std_logic_vector(41 downto 0) := glyph(19) & glyph(17) & glyph(24) & glyph(26) & glyph(10) & glyph(18);
-    constant SCREEN_P1_READY : std_logic_vector(41 downto 0) := glyph(17) & glyph(1) & glyph(17) & glyph(14) & glyph(10) & glyph(22);
+    -- Expected active-low HEX screens (HEX5 through HEX0)
+    CONSTANT SCREEN_BLANK    : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27) ;
+    CONSTANT SCREEN_EASY     : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(10) & glyph(19) ;
+    CONSTANT SCREEN_MEDIUM   : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(19) & glyph(17) & glyph(24) & glyph(15) & glyph(11) & glyph(25) ;
+    CONSTANT SCREEN_HARD     : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(19) & glyph(17) & glyph(24) & glyph(26) & glyph(10) & glyph(18) ;
+    CONSTANT SCREEN_P1_READY : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(17) & glyph(1) & glyph(17) & glyph(14) & glyph(10) & glyph(22) ;
+    CONSTANT SCREEN_ERROR    : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(18) & glyph(18) ;
 
-begin
-    clk <= not clk after PERIOD/2 when not finished else '0';
-    dut : entity work.ReactionTimer
-        generic map (EASYSPEED => EASY_BIT, MEDIUMSPEED => MED_BIT, HARDSPEED => HARD_BIT,
-                     DEBOUNCE => DB, HOLDCYCLES => HC, LFSRSEED => x"ACE1")
-        port map (CLOCK_50 => clk, KEY => key, SW => sw, LEDR => leds,
-                  HEX0 => h0, HEX1 => h1, HEX2 => h2, HEX3 => h3, HEX4 => h4, HEX5 => h5);
-    hexbus <= h5 & h4 & h3 & h2 & h1 & h0;
+    -- Signals
+    SIGNAL clk      : STD_LOGIC := '0' ;
+    SIGNAL finished : BOOLEAN := FALSE ;
+
+    SIGNAL key  : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "1111" ;
+    SIGNAL sw   : STD_LOGIC_VECTOR( 9 DOWNTO 0 ) := "0000000001" ;
+    SIGNAL leds : STD_LOGIC_VECTOR( 9 DOWNTO 0 ) ;
+
+    SIGNAL h0 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+    SIGNAL h1 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+    SIGNAL h2 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+    SIGNAL h3 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+    SIGNAL h4 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+    SIGNAL h5 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
+
+    SIGNAL hexbus      : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) ;
+    SIGNAL hex_digit   : INTEGER := -1 ;
+    SIGNAL current_led : INTEGER := -1 ;
+
+    SIGNAL debounce_reset : STD_LOGIC := '1' ;
+    SIGNAL debounce_raw   : STD_LOGIC := '1' ;
+    SIGNAL debounce_pulse : STD_LOGIC ;
+
+BEGIN
+
+    clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
+
+    dut : ReactionTimer
+        GENERIC MAP ( EASYSPEED   => EASY_BIT,
+                      MEDIUMSPEED => MED_BIT,
+                      HARDSPEED   => HARD_BIT,
+                      DEBOUNCE    => DB,
+                      HOLDCYCLES  => HC,
+                      LFSRSEED    => "1010110011100001" )
+        PORT MAP    ( CLOCK_50 => clk,
+                      KEY      => key,
+                      SW       => sw,
+                      LEDR     => leds,
+                      HEX0     => h0,
+                      HEX1     => h1,
+                      HEX2     => h2,
+                      HEX3     => h3,
+                      HEX4     => h4,
+                      HEX5     => h5 ) ;
+
+    hexbus <= h5 & h4 & h3 & h2 & h1 & h0 ;
     -- Decode visible HEX0 and LEDR without functions.
-    with h0 select
-        hex_digit <= 0 when "1000000",
-                     1 when "1111001",
-                     2 when "0100100",
-                     3 when "0110000",
-                     4 when "0011001",
-                     5 when "0010010",
-                     6 when "0000010",
-                     7 when "1111000",
-                     8 when "0000000",
-                     9 when "0011000",
-                     -1 when others;
-    with leds select
-        current_led <= 0 when "0000000001",
-                       1 when "0000000010",
-                       2 when "0000000100",
-                       3 when "0000001000",
-                       4 when "0000010000",
-                       5 when "0000100000",
-                       6 when "0001000000",
-                       7 when "0010000000",
-                       8 when "0100000000",
-                       9 when "1000000000",
-                       -1 when others;
-    debounce_probe : entity work.SyncInput generic map (true, DB)
-        port map (clk, debounce_reset, debounce_raw, debounce_pulse);
-    stimulus : process
-        variable errors : natural := 0;
-        variable target : integer := 0;
-        variable test_code : std_logic_vector(2 downto 0);
-        variable expected_spacing : time;
-        variable previous_leds : std_logic_vector(9 downto 0);
-        variable step_start : time;
-        variable previous_digit : integer;
-        variable target_digit : integer;
-        variable observed_digit : integer;
-        variable first_digit : integer;
-        variable hold_start : time;
-        variable hold_end : time;
-        variable first_step : time;
-        variable step_interval : time;
-        variable raw_stop_time : time;
-        variable selected_code : std_logic_vector(2 downto 0);
-        variable expected_screen : std_logic_vector(41 downto 0);
-        variable passed : boolean;
-    begin
+
+    WITH h0 SELECT
+
+        hex_digit <= 0 WHEN "1000000",
+                     1 WHEN "1111001",
+                     2 WHEN "0100100",
+                     3 WHEN "0110000",
+                     4 WHEN "0011001",
+                     5 WHEN "0010010",
+                     6 WHEN "0000010",
+                     7 WHEN "1111000",
+                     8 WHEN "0000000",
+                     9 WHEN "0011000",
+                     -1 WHEN OTHERS ;
+
+    WITH leds SELECT
+
+        current_led <= 0 WHEN "0000000001",
+                       1 WHEN "0000000010",
+                       2 WHEN "0000000100",
+                       3 WHEN "0000001000",
+                       4 WHEN "0000010000",
+                       5 WHEN "0000100000",
+                       6 WHEN "0001000000",
+                       7 WHEN "0010000000",
+                       8 WHEN "0100000000",
+                       9 WHEN "1000000000",
+                       -1 WHEN OTHERS ;
+
+    debounce_probe : SyncInput
+        GENERIC MAP ( ACTIVELOW      => TRUE,
+                      DEBOUNCECYCLES => DB )
+        PORT MAP    ( clk        => clk,
+                      reset      => debounce_reset,
+                      rawinput   => debounce_raw,
+                      cleaninput => debounce_pulse ) ;
+
+    stimulus : PROCESS
+
+        VARIABLE errors           : NATURAL := 0 ;
+        VARIABLE target           : INTEGER := 0 ;
+        VARIABLE test_code        : STD_LOGIC_VECTOR( 2 DOWNTO 0 ) ;
+        VARIABLE expected_spacing : TIME ;
+        VARIABLE previous_leds    : STD_LOGIC_VECTOR( 9 DOWNTO 0 ) ;
+        VARIABLE step_start       : TIME ;
+        VARIABLE previous_digit   : INTEGER ;
+        VARIABLE target_digit     : INTEGER ;
+        VARIABLE observed_digit   : INTEGER ;
+        VARIABLE first_digit      : INTEGER ;
+        VARIABLE hold_start       : TIME ;
+        VARIABLE hold_end         : TIME ;
+        VARIABLE first_step       : TIME ;
+        VARIABLE step_interval    : TIME ;
+        VARIABLE raw_stop_time    : TIME ;
+        VARIABLE selected_code    : STD_LOGIC_VECTOR( 2 DOWNTO 0 ) ;
+        VARIABLE expected_screen  : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) ;
+        VARIABLE passed           : BOOLEAN ;
+
+    BEGIN
+
         -- Separate real-window probe: press immediately after 2-FF synchronization,
         -- require a full stable RELEASE window before rearm.
-        for clock_cycle in 1 to 2 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        debounce_reset <= '0';
-        for clock_cycle in 1 to DB+4 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        debounce_raw <= '0';
-        for clock_cycle in 1 to 3 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        passed := debounce_pulse = '1';
-        assert passed report "Real press latency" severity error;
-        if not passed then errors := errors + 1; end if;
-        wait until clk = '1'; wait for 1 ns;
-        passed := debounce_pulse = '0';
-        assert passed report "One clock pulse" severity error;
-        if not passed then errors := errors + 1; end if;
-        debounce_raw <= '1';
-        for clock_cycle in 1 to DB-5 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        debounce_raw <= '0';
-        for clock_cycle in 1 to 5 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        passed := debounce_pulse = '0';
-        assert passed report "Short release should not rearm" severity error;
-        if not passed then errors := errors + 1; end if;
-        debounce_raw <= '1';
-        for clock_cycle in 1 to DB+3 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        debounce_raw <= '0';
-        for clock_cycle in 1 to 3 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        passed := debounce_pulse = '1';
-        assert passed report "Full 10ms stable release rearms" severity error;
-        if not passed then errors := errors + 1; end if;
-        debounce_raw <= '1';
-        for speed_number in 1 to 3 loop
-            case speed_number is
-                when 1 =>
-                    test_code := "001";
-                    expected_spacing := 671088640 ns;
-                when 2 =>
-                    test_code := "010";
-                    expected_spacing := 335544320 ns;
-                when others =>
-                    test_code := "100";
-                    expected_spacing := 167772160 ns;
-            end case;
+        FOR clock_cycle IN 1 TO 2 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        debounce_reset <= '0' ;
+        FOR clock_cycle IN 1 TO DB + 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        debounce_raw <= '0' ;
+        FOR clock_cycle IN 1 TO 3 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        passed := debounce_pulse = '1' ;
+        ASSERT passed REPORT "Real press latency" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := debounce_pulse = '0' ;
+        ASSERT passed REPORT "One clock pulse" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        debounce_raw <= '1' ;
+        FOR clock_cycle IN 1 TO DB - 5 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        debounce_raw <= '0' ;
+        FOR clock_cycle IN 1 TO 5 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        passed := debounce_pulse = '0' ;
+        ASSERT passed REPORT "Short release should not rearm" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        debounce_raw <= '1' ;
+        FOR clock_cycle IN 1 TO DB + 3 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        debounce_raw <= '0' ;
+        FOR clock_cycle IN 1 TO 3 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        passed := debounce_pulse = '1' ;
+        ASSERT passed REPORT "Full 10ms stable release rearms" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        debounce_raw <= '1' ;
+        FOR speed_number IN 1 TO 3 LOOP
+            CASE speed_number IS
+                WHEN 1 =>
+                    test_code := "001" ;
+                    expected_spacing := 671088640 ns ;
+                WHEN 2 =>
+                    test_code := "010" ;
+                    expected_spacing := 335544320 ns ;
+                WHEN OTHERS =>
+                    test_code := "100" ;
+                    expected_spacing := 167772160 ns ;
+            END CASE ;
             -- Real speed
             -- Hard reset
-            key <= "0111";
-            for clock_cycle in 1 to 5 loop
-                wait until clk = '1'; wait for 1 ns;
-            end loop;
-            passed := hexbus = SCREEN_BLANK;
-            assert passed report "Hard reset blanks displays while held" severity error;
-            if not passed then errors := errors + 1; end if;
-            passed := leds = "0000000000";
-            assert passed report "Hard reset LEDs" severity error;
-            if not passed then errors := errors + 1; end if;
-            key <= "1111";
-            for clock_cycle in 1 to DB+8 loop
-                wait until clk = '1'; wait for 1 ns;
-            end loop;
-            sw(2 downto 0) <= test_code;
-            for clock_cycle in 1 to DB+6 loop
-                wait until clk = '1'; wait for 1 ns;
-            end loop;
+            key <= "0111" ;
+            FOR clock_cycle IN 1 TO 5 LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+            END LOOP ;
+            passed := hexbus = SCREEN_BLANK ;
+            ASSERT passed REPORT "Hard reset blanks displays while held" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            passed := leds = "0000000000" ;
+            ASSERT passed REPORT "Hard reset LEDs" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            key <= "1111" ;
+            FOR clock_cycle IN 1 TO DB + 8 LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+            END LOOP ;
+            sw( 2 DOWNTO 0 ) <= test_code ;
+            FOR clock_cycle IN 1 TO DB + 6 LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+            END LOOP ;
             -- Pulse button
-            key(0) <= '0';
-            for clock_cycle in 1 to 5 loop
-                wait until clk = '1'; wait for 1 ns;
-            end loop;
-            key(0) <= '1';
+            key(0) <= '0' ;
+            FOR clock_cycle IN 1 TO 5 LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+            END LOOP ;
+            key(0) <= '1' ;
             -- Speed screen
-            selected_code := test_code;
-            case selected_code is
-                when "001" => expected_screen := SCREEN_EASY;
-                when "010" => expected_screen := SCREEN_MEDIUM;
-                when "100" => expected_screen := SCREEN_HARD;
-                when others => expected_screen := SCREEN_ERROR;
-            end case;
-            if hexbus /= expected_screen then
-                wait until hexbus = expected_screen for LIMIT;
-            end if;
-            wait for 1 ns;
-            passed := hexbus = expected_screen;
-            assert passed report "Incorrect confirmed speed screen" severity error;
-            if not passed then errors := errors + 1; end if;
-            hold_start := now;
-            wait until hexbus(41 downto 7) = glyph(20)&glyph(10)&glyph(18)&glyph(12)&glyph(24) for LIMIT;
-            wait for 1 ns;
-            hold_end := now;
-            report "Visible announcement interval: " & time'image(hold_end-hold_start) severity note;
+            selected_code := test_code ;
+            CASE selected_code IS
+                WHEN "001" =>
+                    expected_screen := SCREEN_EASY ;
+                WHEN "010" =>
+                    expected_screen := SCREEN_MEDIUM ;
+                WHEN "100" =>
+                    expected_screen := SCREEN_HARD ;
+                WHEN OTHERS =>
+                    expected_screen := SCREEN_ERROR ;
+            END CASE ;
+            IF hexbus /= expected_screen THEN
+                WAIT UNTIL hexbus = expected_screen FOR LIMIT ;
+            END IF ;
+            WAIT FOR 1 ns ;
+            passed := hexbus = expected_screen ;
+            ASSERT passed REPORT "Incorrect confirmed speed screen" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            hold_start := NOW ;
+            WAIT UNTIL hexbus( 41 DOWNTO 7 ) = glyph(20)&glyph(10)&glyph(18)&glyph(12)&glyph(24) FOR LIMIT ;
+            WAIT FOR 1 ns ;
+            hold_end := NOW ;
+            REPORT "Visible announcement interval: " & TIME'IMAGE(hold_end - hold_start) SEVERITY NOTE ;
             -- Registered timer/FSM/display can introduce one extra edge.
-            passed := abs((hold_end-hold_start)-HC*PERIOD) <= PERIOD;
-            assert passed report "Announcement duration differs by more than pipeline clock" severity error;
-            if not passed then errors := errors + 1; end if;
-            target_digit := hex_digit;
-            passed := target_digit >= 0;
-            assert passed report "Real target screen" severity error;
-            if not passed then errors := errors + 1; end if;
+            passed := ABS((hold_end - hold_start) - HC * PERIOD) <= PERIOD ;
+            ASSERT passed REPORT "Announcement duration differs by more than pipeline clock" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            target_digit := hex_digit ;
+            passed := target_digit >= 0 ;
+            ASSERT passed REPORT "Real target screen" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
             -- Ready
             -- Await screen
-            if hexbus /= SCREEN_P1_READY then
-                wait until hexbus = SCREEN_P1_READY for LIMIT;
-            end if;
-            wait for 1 ns;
-            passed := hexbus = SCREEN_P1_READY;
-            assert passed report "Screen: " & ("Player ready") severity error;
-            if not passed then errors := errors + 1; end if;
+            IF hexbus /= SCREEN_P1_READY THEN
+                WAIT UNTIL hexbus = SCREEN_P1_READY FOR LIMIT ;
+            END IF ;
+            WAIT FOR 1 ns ;
+            passed := hexbus = SCREEN_P1_READY ;
+            ASSERT passed REPORT "Screen: " & ("Player ready") SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
             -- Start run
-            key(0) <= '0';
-            if current_led < 0 then
-                wait until current_led >= 0 for LIMIT;
-            end if;
-            wait for 1 ns;
-            first_digit := current_led;
-            passed := first_digit >= 0;
-            assert passed report "First run LED must be one-hot" severity error;
-            if not passed then errors := errors + 1; end if;
-            if first_digit < 0 then
-                first_digit := 0;
-            end if;
-            key(0) <= '1';
+            key(0) <= '0' ;
+            IF current_led < 0 THEN
+                WAIT UNTIL current_led >= 0 FOR LIMIT ;
+            END IF ;
+            WAIT FOR 1 ns ;
+            first_digit := current_led ;
+            passed := first_digit >= 0 ;
+            ASSERT passed REPORT "First run LED must be one-hot" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            IF first_digit < 0 THEN
+                first_digit := 0 ;
+            END IF ;
+            key(0) <= '1' ;
             -- Next led
-            previous_leds := leds;
-            previous_digit := current_led;
-            step_start := now;
-            wait until leds /= previous_leds for LIMIT;
-            wait for 1 ns;
-            observed_digit := current_led;
-            first_step := now-step_start;
-            passed := observed_digit >= 0 and previous_digit >= 0;
-            assert passed report "LED change must remain one-hot" severity error;
-            if not passed then errors := errors + 1; end if;
-            if observed_digit >= 0 and previous_digit >= 0 then
-                passed := observed_digit = (previous_digit+1) mod 10;
-                assert passed report "LED order/wrap" severity error;
-                if not passed then errors := errors + 1; end if;
-            end if;
-            if observed_digit < 0 then
-                observed_digit := 0;
-            end if;
+            previous_leds := leds ;
+            previous_digit := current_led ;
+            step_start := NOW ;
+            WAIT UNTIL leds /= previous_leds FOR LIMIT ;
+            WAIT FOR 1 ns ;
+            observed_digit := current_led ;
+            first_step := NOW - step_start ;
+            passed := observed_digit >= 0 AND previous_digit >= 0 ;
+            ASSERT passed REPORT "LED change must remain one-hot" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            IF observed_digit >= 0 AND previous_digit >= 0 THEN
+                passed := observed_digit = (previous_digit + 1) MOD 10 ;
+                ASSERT passed REPORT "LED order/wrap" SEVERITY ERROR ;
+                IF NOT passed THEN
+                    errors := errors + 1 ;
+                END IF ;
+            END IF ;
+            IF observed_digit < 0 THEN
+                observed_digit := 0 ;
+            END IF ;
             -- Next led
-            previous_leds := leds;
-            previous_digit := current_led;
-            step_start := now;
-            wait until leds /= previous_leds for LIMIT;
-            wait for 1 ns;
-            observed_digit := current_led;
-            step_interval := now-step_start;
-            passed := observed_digit >= 0 and previous_digit >= 0;
-            assert passed report "LED change must remain one-hot" severity error;
-            if not passed then errors := errors + 1; end if;
-            if observed_digit >= 0 and previous_digit >= 0 then
-                passed := observed_digit = (previous_digit+1) mod 10;
-                assert passed report "LED order/wrap" severity error;
-                if not passed then errors := errors + 1; end if;
-            end if;
-            if observed_digit < 0 then
-                observed_digit := 0;
-            end if;
-            report "First step: " & time'image(first_step) & "; recurring: " & time'image(step_interval) severity note;
-            passed := abs(step_interval-expected_spacing) <= 2 ns;
-            assert passed report "Chosen real step spacing" severity error;
-            if not passed then errors := errors + 1; end if;
-            passed := abs(first_step-expected_spacing) <= 2 ns;
-            assert passed report "First interval should be full length" severity error;
-            if not passed then errors := errors + 1; end if;
+            previous_leds := leds ;
+            previous_digit := current_led ;
+            step_start := NOW ;
+            WAIT UNTIL leds /= previous_leds FOR LIMIT ;
+            WAIT FOR 1 ns ;
+            observed_digit := current_led ;
+            step_interval := NOW - step_start ;
+            passed := observed_digit >= 0 AND previous_digit >= 0 ;
+            ASSERT passed REPORT "LED change must remain one-hot" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            IF observed_digit >= 0 AND previous_digit >= 0 THEN
+                passed := observed_digit = (previous_digit + 1) MOD 10 ;
+                ASSERT passed REPORT "LED order/wrap" SEVERITY ERROR ;
+                IF NOT passed THEN
+                    errors := errors + 1 ;
+                END IF ;
+            END IF ;
+            IF observed_digit < 0 THEN
+                observed_digit := 0 ;
+            END IF ;
+            REPORT "First step: " & TIME'IMAGE(first_step) & "; recurring: " & TIME'IMAGE(step_interval) SEVERITY NOTE ;
+            passed := ABS(step_interval - expected_spacing) <= 2 ns ;
+            ASSERT passed REPORT "Chosen real step spacing" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            passed := ABS(first_step - expected_spacing) <= 2 ns ;
+            ASSERT passed REPORT "First interval should be full length" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
             -- Stop immediately after a fresh LED update, not near a tick.
-            raw_stop_time := now;
-            key(1) <= '0';
+            raw_stop_time := NOW ;
+            key(1) <= '0' ;
             -- Got screen
-            if hexbus(41 downto 7) /= glyph(17)&glyph(1)&glyph(12)&glyph(16)&glyph(20) then
-                wait until hexbus(41 downto 7) = glyph(17)&glyph(1)&glyph(12)&glyph(16)&glyph(20) for LIMIT;
-            end if;
-            wait for 1 ns;
-            target_digit := hex_digit;
-            passed := target_digit >= 0;
-            assert passed report "GOT must show a digit" severity error;
-            if not passed then errors := errors + 1; end if;
-            if target_digit < 0 then
-                target_digit := 0;
-            end if;
-            passed := leds = led_pattern(target_digit);
-            assert passed report "Captured LED must hold in GOT" severity error;
-            if not passed then errors := errors + 1; end if;
-            key(1) <= '1';
-            passed := target_digit = observed_digit;
-            assert passed report "Real stop digit" severity error;
-            if not passed then errors := errors + 1; end if;
-            report "Raw Stop to visible GOT: " & time'image(now-raw_stop_time) & "; inspect P1valid one edge earlier" severity note;
-            passed := abs((now-raw_stop_time)-5*PERIOD) <= 2 ns;
-            assert passed report "Raw Stop to GOT latency (expected 5 sampled edges)" severity error;
-            if not passed then errors := errors + 1; end if;
-        end loop;
-        report "Speed-up: hold 75000000/24 = 3125000; release 500000/4 = 125000; step 2**19 = 524288 for each difficulty" severity note;
-        if errors = 0 then
-            report "tb_TopDebounce: PASS" severity note;
-        else
-            report "tb_TopDebounce: FAIL, " & integer'image(errors) & " checks failed" severity error;
-        end if;
-        finished <= true;
-        wait;
-    end process;
-end test;
+            IF hexbus( 41 DOWNTO 7 ) /= glyph(17)&glyph(1)&glyph(12)&glyph(16)&glyph(20) THEN
+                WAIT UNTIL hexbus( 41 DOWNTO 7 ) = glyph(17)&glyph(1)&glyph(12)&glyph(16)&glyph(20) FOR LIMIT ;
+            END IF ;
+            WAIT FOR 1 ns ;
+            target_digit := hex_digit ;
+            passed := target_digit >= 0 ;
+            ASSERT passed REPORT "GOT must show a digit" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            IF target_digit < 0 THEN
+                target_digit := 0 ;
+            END IF ;
+            passed := leds = led_pattern(target_digit) ;
+            ASSERT passed REPORT "Captured LED must hold in GOT" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            key(1) <= '1' ;
+            passed := target_digit = observed_digit ;
+            ASSERT passed REPORT "Real stop digit" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            REPORT "Raw Stop to visible GOT: " & TIME'IMAGE(NOW - raw_stop_time) & "; inspect P1valid one edge earlier" SEVERITY NOTE ;
+            passed := ABS((NOW - raw_stop_time) - 5 * PERIOD) <= 2 ns ;
+            ASSERT passed REPORT "Raw Stop to GOT latency (expected 5 sampled edges)" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        REPORT "Speed-up: hold 75000000/24 = 3125000; release 500000/4 = 125000; step 2**19 = 524288 for each difficulty" SEVERITY NOTE ;
+        IF errors = 0 THEN
+            REPORT "tb_TopDebounce: PASS" SEVERITY NOTE ;
+        ELSE
+            REPORT "tb_TopDebounce: FAIL, " & INTEGER'IMAGE(errors) & " checks failed" SEVERITY ERROR ;
+        END IF ;
+        finished <= TRUE ;
+        WAIT ;
+    END PROCESS ;
+END test ;

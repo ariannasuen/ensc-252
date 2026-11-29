@@ -1,127 +1,194 @@
--- File: tb_HoldDisplay.vhd
--- Group: 40
--- Authors: [actual group members who revise and verify this draft]
--- Purpose: Self-checking verification of HoldDisplay.
--- Responsibility: The named authors are responsible for this code
--- and can explain its design, implementation, and verification.
--- Adapted material: ChatGPT-generated testbench draft based on supplied RTL
--- and project test requirements; review and attribution required.
-library ieee;
-use ieee.std_logic_1164.all;
+LIBRARY ieee;
+USE ieee.std_logic_1164.all;
 
-entity tb_HoldDisplay is end tb_HoldDisplay;
-architecture test of tb_HoldDisplay is
-    constant PERIOD : time := 20 ns;
-    signal clk : std_logic := '0';
-    signal finished : boolean := false;
-    signal reset : std_logic := '1';
-    signal clear, en, done : std_logic := '0';
+ENTITY tb_HoldDisplay IS
+END tb_HoldDisplay ;
 
-begin
-    clk <= not clk after PERIOD/2 when not finished else '0';
-    dut : entity work.HoldDisplay generic map (HOLDCYCLES => 5)
-        port map (clk, reset, clear, en, done);
-    stimulus : process
-        variable errors : natural := 0;
-        variable passed : boolean;
-    begin
-        wait until clk = '1'; wait for 1 ns;
-        reset <= '0';
-        en <= '1';
+ARCHITECTURE test OF tb_HoldDisplay IS
+
+    COMPONENT HoldDisplay IS
+        GENERIC ( HOLDCYCLES : POSITIVE := 75_000_000 ) ;
+        PORT    ( clk     : IN  STD_LOGIC ;
+                  reset   : IN  STD_LOGIC ;
+                  clear   : IN  STD_LOGIC ;
+                  enable  : IN  STD_LOGIC ;
+                  holdend : OUT STD_LOGIC ) ;
+    END COMPONENT ;
+
+    -- Constants
+    CONSTANT PERIOD : TIME := 20 ns ;
+
+    -- Signals
+    SIGNAL clk      : STD_LOGIC := '0' ;
+    SIGNAL finished : BOOLEAN := FALSE ;
+
+    SIGNAL reset : STD_LOGIC := '1' ;
+    SIGNAL clear : STD_LOGIC := '0' ;
+    SIGNAL en    : STD_LOGIC := '0' ;
+    SIGNAL done  : STD_LOGIC := '0' ;
+
+BEGIN
+
+    clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
+
+    dut : HoldDisplay
+        GENERIC MAP ( HOLDCYCLES => 5 )
+        PORT MAP    ( clk     => clk,
+                      reset   => reset,
+                      clear   => clear,
+                      enable  => en,
+                      holdend => done ) ;
+
+    stimulus : PROCESS
+
+        VARIABLE errors : NATURAL := 0 ;
+        VARIABLE passed : BOOLEAN ;
+
+    BEGIN
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        reset <= '0' ;
+        en <= '1' ;
         -- Interval
-        for i in 1 to 4 loop
-            wait until clk = '1'; wait for 1 ns;
-            passed := done = '0';
-            assert passed report "Early or wide hold pulse" severity error;
-            if not passed then errors := errors + 1; end if;
-        end loop;
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '1';
-        assert passed report "Missing completion at cycle 5" severity error;
-        if not passed then errors := errors + 1; end if;
+        FOR i IN 1 TO 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            passed := done = '0' ;
+            ASSERT passed REPORT "Early or wide hold pulse" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '1' ;
+        ASSERT passed REPORT "Missing completion at cycle 5" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         -- Interval
-        for i in 1 to 4 loop
-            wait until clk = '1'; wait for 1 ns;
-            passed := done = '0';
-            assert passed report "Early or wide hold pulse" severity error;
-            if not passed then errors := errors + 1; end if;
-        end loop;
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '1';
-        assert passed report "Missing completion at cycle 5" severity error;
-        if not passed then errors := errors + 1; end if;
+        FOR i IN 1 TO 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            passed := done = '0' ;
+            ASSERT passed REPORT "Early or wide hold pulse" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '1' ;
+        ASSERT passed REPORT "Missing completion at cycle 5" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         -- keep enable high, two full intervals
-        for clock_cycle in 1 to 2 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        en <= '0';
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '0';
-        assert passed report "Disabled" severity error;
-        if not passed then errors := errors + 1; end if;
-        en <= '1';
+        FOR clock_cycle IN 1 TO 2 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        en <= '0' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '0' ;
+        ASSERT passed REPORT "Disabled" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        en <= '1' ;
         -- Interval
-        for i in 1 to 4 loop
-            wait until clk = '1'; wait for 1 ns;
-            passed := done = '0';
-            assert passed report "Early or wide hold pulse" severity error;
-            if not passed then errors := errors + 1; end if;
-        end loop;
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '1';
-        assert passed report "Missing completion at cycle 5" severity error;
-        if not passed then errors := errors + 1; end if;
-        for clock_cycle in 1 to 2 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        clear <= '1';
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '0';
-        assert passed report "Clear mid-count" severity error;
-        if not passed then errors := errors + 1; end if;
-        clear <= '0';
+        FOR i IN 1 TO 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            passed := done = '0' ;
+            ASSERT passed REPORT "Early or wide hold pulse" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '1' ;
+        ASSERT passed REPORT "Missing completion at cycle 5" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        FOR clock_cycle IN 1 TO 2 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        clear <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '0' ;
+        ASSERT passed REPORT "Clear mid-count" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        clear <= '0' ;
         -- Interval
-        for i in 1 to 4 loop
-            wait until clk = '1'; wait for 1 ns;
-            passed := done = '0';
-            assert passed report "Early or wide hold pulse" severity error;
-            if not passed then errors := errors + 1; end if;
-        end loop;
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '1';
-        assert passed report "Missing completion at cycle 5" severity error;
-        if not passed then errors := errors + 1; end if;
-        for clock_cycle in 1 to 2 loop
-            wait until clk = '1'; wait for 1 ns;
-        end loop;
-        reset <= '1';
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '0';
-        assert passed report "Reset mid-count" severity error;
-        if not passed then errors := errors + 1; end if;
-        reset <= '0';
+        FOR i IN 1 TO 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            passed := done = '0' ;
+            ASSERT passed REPORT "Early or wide hold pulse" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '1' ;
+        ASSERT passed REPORT "Missing completion at cycle 5" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        FOR clock_cycle IN 1 TO 2 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        reset <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '0' ;
+        ASSERT passed REPORT "Reset mid-count" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        reset <= '0' ;
         -- Interval
-        for i in 1 to 4 loop
-            wait until clk = '1'; wait for 1 ns;
-            passed := done = '0';
-            assert passed report "Early or wide hold pulse" severity error;
-            if not passed then errors := errors + 1; end if;
-        end loop;
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '1';
-        assert passed report "Missing completion at cycle 5" severity error;
-        if not passed then errors := errors + 1; end if;
-        en <= '0';
-        wait until clk = '1'; wait for 1 ns;
-        passed := done = '0';
-        assert passed report "Pulse must end" severity error;
-        if not passed then errors := errors + 1; end if;
-        if errors = 0 then
-            report "tb_HoldDisplay: PASS" severity note;
-        else
-            report "tb_HoldDisplay: FAIL, " & integer'image(errors) & " checks failed" severity error;
-        end if;
-        finished <= true;
-        wait;
-    end process;
-end test;
+        FOR i IN 1 TO 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            passed := done = '0' ;
+            ASSERT passed REPORT "Early or wide hold pulse" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '1' ;
+        ASSERT passed REPORT "Missing completion at cycle 5" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        en <= '0' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := done = '0' ;
+        ASSERT passed REPORT "Pulse must end" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        IF errors = 0 THEN
+            REPORT "tb_HoldDisplay: PASS" SEVERITY NOTE ;
+        ELSE
+            REPORT "tb_HoldDisplay: FAIL, " & INTEGER'IMAGE(errors) & " checks failed" SEVERITY ERROR ;
+        END IF ;
+        finished <= TRUE ;
+        WAIT ;
+    END PROCESS ;
+END test ;

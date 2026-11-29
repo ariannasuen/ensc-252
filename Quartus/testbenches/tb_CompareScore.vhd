@@ -1,152 +1,216 @@
--- File: tb_CompareScore.vhd
--- Group: 40
--- Authors: [actual group members who revise and verify this draft]
--- Purpose: Self-checking verification of CompareScore.
--- Responsibility: The named authors are responsible for this code
--- and can explain its design, implementation, and verification.
--- Adapted material: ChatGPT-generated testbench draft based on supplied RTL
--- and project test requirements; review and attribution required.
-library ieee;
-use ieee.std_logic_1164.all;
+LIBRARY ieee;
+USE ieee.std_logic_1164.all;
 
-entity tb_CompareScore is end tb_CompareScore;
-architecture test of tb_CompareScore is
-    constant PERIOD : time := 20 ns;
-    signal clk : std_logic := '0';
-    signal finished : boolean := false;
-    signal reset : std_logic := '1';
-    signal en : std_logic := '0';
-    signal target, p1, p2, s1, s2 : std_logic_vector(3 downto 0) := "0000";
-    signal w1, w2, tie : std_logic;
+ENTITY tb_CompareScore IS
+END tb_CompareScore ;
 
-    type binary4_table is array (0 to 15) of std_logic_vector(3 downto 0);
-    constant binary4 : binary4_table := (
+ARCHITECTURE test OF tb_CompareScore IS
+
+    COMPONENT CompareScore IS
+        PORT    ( clk       : IN  STD_LOGIC ;
+                  reset     : IN  STD_LOGIC ;
+                  enable    : IN  STD_LOGIC ;
+                  target    : IN  STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+                  P1capture : IN  STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+                  P2capture : IN  STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+                  P1score   : OUT STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+                  P2score   : OUT STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+                  P1win     : OUT STD_LOGIC ;
+                  P2win     : OUT STD_LOGIC ;
+                  tie       : OUT STD_LOGIC ) ;
+    END COMPONENT ;
+
+    -- Types
+    TYPE binary4_table IS ARRAY ( 0 TO 15 ) OF STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+
+    -- Constants
+    CONSTANT PERIOD : TIME := 20 ns ;
+
+    -- Binary lookup tables
+    CONSTANT binary4 : binary4_table := (
         "0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
-        "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111");
+        "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111") ;
 
-begin
-    clk <= not clk after PERIOD/2 when not finished else '0';
-    dut : entity work.CompareScore port map (clk, reset, en, target, p1, p2, s1, s2, w1, w2, tie);
-    stimulus : process
-        variable errors : natural := 0;
-        variable test_t, test_a, test_b : natural;
-        variable expected_error1 : natural;
-        variable expected_error2 : natural;
-        variable passed : boolean;
-    begin
-        wait until clk = '1'; wait for 1 ns;
-        reset <= '0';
-        en <= '1';
+    -- Signals
+    SIGNAL clk      : STD_LOGIC := '0' ;
+    SIGNAL finished : BOOLEAN := FALSE ;
+
+    SIGNAL reset  : STD_LOGIC := '1' ;
+    SIGNAL en     : STD_LOGIC := '0' ;
+    SIGNAL target : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+    SIGNAL p1     : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+    SIGNAL p2     : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+    SIGNAL s1     : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+    SIGNAL s2     : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+    SIGNAL w1     : STD_LOGIC ;
+    SIGNAL w2     : STD_LOGIC ;
+    SIGNAL tie    : STD_LOGIC ;
+
+BEGIN
+
+    clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
+
+    dut : CompareScore
+        PORT MAP    ( clk       => clk,
+                      reset     => reset,
+                      enable    => en,
+                      target    => target,
+                      P1capture => p1,
+                      P2capture => p2,
+                      P1score   => s1,
+                      P2score   => s2,
+                      P1win     => w1,
+                      P2win     => w2,
+                      tie       => tie ) ;
+
+    stimulus : PROCESS
+
+        VARIABLE errors          : NATURAL := 0 ;
+        VARIABLE test_t, test_a, test_b : NATURAL ;
+        VARIABLE expected_error1 : NATURAL ;
+        VARIABLE expected_error2 : NATURAL ;
+        VARIABLE passed          : BOOLEAN ;
+
+    BEGIN
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        reset <= '0' ;
+        en <= '1' ;
         -- Named cases: P1 win, P2 win, opposite-side tie, exact tie, 0 vs 9.
-        for named_case in 1 to 5 loop
-            case named_case is
-                when 1 =>
-                    test_t := 5;
-                    test_a := 5;
-                    test_b := 8;
-                when 2 =>
-                    test_t := 5;
-                    test_a := 8;
-                    test_b := 5;
-                when 3 =>
-                    test_t := 5;
-                    test_a := 3;
-                    test_b := 7;
-                when 4 =>
-                    test_t := 5;
-                    test_a := 5;
-                    test_b := 5;
-                when others =>
-                    test_t := 0;
-                    test_a := 9;
-                    test_b := 1;
-            end case;
+        FOR named_case IN 1 TO 5 LOOP
+            CASE named_case IS
+                WHEN 1 =>
+                    test_t := 5 ;
+                    test_a := 5 ;
+                    test_b := 8 ;
+                WHEN 2 =>
+                    test_t := 5 ;
+                    test_a := 8 ;
+                    test_b := 5 ;
+                WHEN 3 =>
+                    test_t := 5 ;
+                    test_a := 3 ;
+                    test_b := 7 ;
+                WHEN 4 =>
+                    test_t := 5 ;
+                    test_a := 5 ;
+                    test_b := 5 ;
+                WHEN OTHERS =>
+                    test_t := 0 ;
+                    test_a := 9 ;
+                    test_b := 1 ;
+            END CASE ;
             -- Case score
-            target <= binary4(test_t);
-            p1 <= binary4(test_a);
-            p2 <= binary4(test_b);
-            if test_a >= test_t then
-                expected_error1 := test_a-test_t;
-            else
-                expected_error1 := test_t-test_a;
-            end if;
-            if test_b >= test_t then
-                expected_error2 := test_b-test_t;
-            else
-                expected_error2 := test_t-test_b;
-            end if;
-            wait until clk = '1'; wait for 1 ns;
-            passed := s1 = binary4(expected_error1) and s2 = binary4(expected_error2);
-            assert passed report "Absolute error mismatch" severity error;
-            if not passed then errors := errors + 1; end if;
-            if expected_error1 < expected_error2 then
-                passed := (w1 & w2 & tie) = "100";
-                assert passed report "P1 win flags" severity error;
-                if not passed then errors := errors + 1; end if;
-            elsif expected_error2 < expected_error1 then
-                passed := (w1 & w2 & tie) = "010";
-                assert passed report "P2 win flags" severity error;
-                if not passed then errors := errors + 1; end if;
-            else
-                passed := (w1 & w2 & tie) = "001";
-                assert passed report "Tie flags" severity error;
-                if not passed then errors := errors + 1; end if;
-            end if;
-        end loop;
-        for t in 0 to 9 loop
-            for a in 0 to 9 loop
-                for b in 0 to 9 loop
+            target <= binary4(test_t) ;
+            p1 <= binary4(test_a) ;
+            p2 <= binary4(test_b) ;
+            IF test_a >= test_t THEN
+                expected_error1 := test_a - test_t ;
+            ELSE
+                expected_error1 := test_t - test_a ;
+            END IF ;
+            IF test_b >= test_t THEN
+                expected_error2 := test_b - test_t ;
+            ELSE
+                expected_error2 := test_t - test_b ;
+            END IF ;
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            passed := s1 = binary4(expected_error1) AND s2 = binary4(expected_error2) ;
+            ASSERT passed REPORT "Absolute error mismatch" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            IF expected_error1 < expected_error2 THEN
+                passed := (w1 & w2 & tie) = "100" ;
+                ASSERT passed REPORT "P1 win flags" SEVERITY ERROR ;
+                IF NOT passed THEN
+                    errors := errors + 1 ;
+                END IF ;
+            ELSIF expected_error2 < expected_error1 THEN
+                passed := (w1 & w2 & tie) = "010" ;
+                ASSERT passed REPORT "P2 win flags" SEVERITY ERROR ;
+                IF NOT passed THEN
+                    errors := errors + 1 ;
+                END IF ;
+            ELSE
+                passed := (w1 & w2 & tie) = "001" ;
+                ASSERT passed REPORT "Tie flags" SEVERITY ERROR ;
+                IF NOT passed THEN
+                    errors := errors + 1 ;
+                END IF ;
+            END IF ;
+        END LOOP ;
+        FOR t IN 0 TO 9 LOOP
+            FOR a IN 0 TO 9 LOOP
+                FOR b IN 0 TO 9 LOOP
                     -- Case score
-                    target <= binary4(t);
-                    p1 <= binary4(a);
-                    p2 <= binary4(b);
-                    if a >= t then
-                        expected_error1 := a-t;
-                    else
-                        expected_error1 := t-a;
-                    end if;
-                    if b >= t then
-                        expected_error2 := b-t;
-                    else
-                        expected_error2 := t-b;
-                    end if;
-                    wait until clk = '1'; wait for 1 ns;
-                    passed := s1 = binary4(expected_error1) and s2 = binary4(expected_error2);
-                    assert passed report "Absolute error mismatch" severity error;
-                    if not passed then errors := errors + 1; end if;
-                    if expected_error1 < expected_error2 then
-                        passed := (w1 & w2 & tie) = "100";
-                        assert passed report "P1 win flags" severity error;
-                        if not passed then errors := errors + 1; end if;
-                    elsif expected_error2 < expected_error1 then
-                        passed := (w1 & w2 & tie) = "010";
-                        assert passed report "P2 win flags" severity error;
-                        if not passed then errors := errors + 1; end if;
-                    else
-                        passed := (w1 & w2 & tie) = "001";
-                        assert passed report "Tie flags" severity error;
-                        if not passed then errors := errors + 1; end if;
-                    end if;
-                end loop;
-            end loop;
-        end loop;
-        en <= '0';
-        wait until clk = '1'; wait for 1 ns;
-        passed := s1 = "0000" and s2 = "0000" and (w1 & w2 & tie) = "000";
-        assert passed report "Disabled outputs" severity error;
-        if not passed then errors := errors + 1; end if;
-        en <= '1';
-        reset <= '1';
-        wait until clk = '1'; wait for 1 ns;
-        passed := (w1 & w2 & tie) = "000" and s1 = "0000" and s2 = "0000";
-        assert passed report "Reset outputs" severity error;
-        if not passed then errors := errors + 1; end if;
-        if errors = 0 then
-            report "tb_CompareScore: PASS" severity note;
-        else
-            report "tb_CompareScore: FAIL, " & integer'image(errors) & " checks failed" severity error;
-        end if;
-        finished <= true;
-        wait;
-    end process;
-end test;
+                    target <= binary4(t) ;
+                    p1 <= binary4(a) ;
+                    p2 <= binary4(b) ;
+                    IF a >= t THEN
+                        expected_error1 := a - t ;
+                    ELSE
+                        expected_error1 := t - a ;
+                    END IF ;
+                    IF b >= t THEN
+                        expected_error2 := b - t ;
+                    ELSE
+                        expected_error2 := t - b ;
+                    END IF ;
+                    WAIT UNTIL clk = '1' ;
+                    WAIT FOR 1 ns ;
+                    passed := s1 = binary4(expected_error1) AND s2 = binary4(expected_error2) ;
+                    ASSERT passed REPORT "Absolute error mismatch" SEVERITY ERROR ;
+                    IF NOT passed THEN
+                        errors := errors + 1 ;
+                    END IF ;
+                    IF expected_error1 < expected_error2 THEN
+                        passed := (w1 & w2 & tie) = "100" ;
+                        ASSERT passed REPORT "P1 win flags" SEVERITY ERROR ;
+                        IF NOT passed THEN
+                            errors := errors + 1 ;
+                        END IF ;
+                    ELSIF expected_error2 < expected_error1 THEN
+                        passed := (w1 & w2 & tie) = "010" ;
+                        ASSERT passed REPORT "P2 win flags" SEVERITY ERROR ;
+                        IF NOT passed THEN
+                            errors := errors + 1 ;
+                        END IF ;
+                    ELSE
+                        passed := (w1 & w2 & tie) = "001" ;
+                        ASSERT passed REPORT "Tie flags" SEVERITY ERROR ;
+                        IF NOT passed THEN
+                            errors := errors + 1 ;
+                        END IF ;
+                    END IF ;
+                END LOOP ;
+            END LOOP ;
+        END LOOP ;
+        en <= '0' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := s1 = "0000" AND s2 = "0000" AND (w1 & w2 & tie) = "000" ;
+        ASSERT passed REPORT "Disabled outputs" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        en <= '1' ;
+        reset <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        passed := (w1 & w2 & tie) = "000" AND s1 = "0000" AND s2 = "0000" ;
+        ASSERT passed REPORT "Reset outputs" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        IF errors = 0 THEN
+            REPORT "tb_CompareScore: PASS" SEVERITY NOTE ;
+        ELSE
+            REPORT "tb_CompareScore: FAIL, " & INTEGER'IMAGE(errors) & " checks failed" SEVERITY ERROR ;
+        END IF ;
+        finished <= TRUE ;
+        WAIT ;
+    END PROCESS ;
+END test ;
