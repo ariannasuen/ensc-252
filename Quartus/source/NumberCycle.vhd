@@ -40,7 +40,7 @@ ARCHITECTURE Behavior OF NumberCycle IS
 				
 				ELSIF ( load = '1' ) THEN
 					-- converts the startdigit into an unsigned number for later win condition comparison
-					IF ( unsigned( startdigit ) <= unsigned("1001") ) THEN
+					IF ( unsigned( startdigit ) <= "1001" ) THEN
 						reg <= unsigned(startdigit) ;
 					-- sets as 0 if an invalid number
 					ELSE
@@ -54,7 +54,7 @@ ARCHITECTURE Behavior OF NumberCycle IS
 				
 				ELSIF ( enable = '1' AND stoptick = '1' ) THEN
 					-- if register is 9, wrap it back to 0 on the next prescaler clock edge
-					IF ( reg = unsigned("1001") ) THEN
+					IF ( reg = "1001" ) THEN
 						reg <= ( others => '0' ) ;
 					-- increases register everytime prescaler clock has rising edge
 					ELSE
