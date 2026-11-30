@@ -40,7 +40,7 @@ ARCHITECTURE test OF tb_InputTop IS
 
     CONSTANT PERIOD : TIME := 20 ns ;
     CONSTANT DB : POSITIVE := 4 ;
-    CONSTANT LIMIT : TIME := 20 us ;
+    CONSTANT LIMIT_CYCLES : POSITIVE := 1000 ;
     CONSTANT SCREEN_BLANK  : STD_LOGIC_VECTOR(41 DOWNTO 0) := (OTHERS => '1') ;
     CONSTANT SCREEN_PROMPT : STD_LOGIC_VECTOR(41 DOWNTO 0) := glyph(19)&glyph(17)&glyph(24)&glyph(23)&glyph(23)&glyph(23) ;
     CONSTANT SCREEN_ERROR  : STD_LOGIC_VECTOR(41 DOWNTO 0) := glyph(19)&glyph(17)&glyph(24)&glyph(11)&glyph(18)&glyph(18) ;
@@ -92,166 +92,375 @@ BEGIN
 
     stimulus : PROCESS
         VARIABLE errors : NATURAL := 0 ;
-        VARIABLE first_digit : INTEGER ;
-        VARIABLE saved_leds : STD_LOGIC_VECTOR(9 DOWNTO 0) ;
-        VARIABLE delta_t : TIME ;
-
-        PROCEDURE check ( condition : IN BOOLEAN ; msg : IN STRING ) IS
-        BEGIN
-            ASSERT condition REPORT msg SEVERITY ERROR ;
-            IF NOT condition THEN
-                errors := errors + 1 ;
-            END IF ;
-        END PROCEDURE ;
-
-        PROCEDURE wait_cycles ( count : IN POSITIVE ) IS
-        BEGIN
-            FOR i IN 1 TO count LOOP
-                WAIT UNTIL clk = '1' ;
-                WAIT FOR 1 ns ;
-            END LOOP ;
-        END PROCEDURE ;
-
-        PROCEDURE expect_screen ( expected : IN STD_LOGIC_VECTOR ; msg : IN STRING ) IS
-        BEGIN
-            IF hexbus /= expected THEN
-                WAIT UNTIL hexbus = expected FOR LIMIT ;
-            END IF ;
-            WAIT FOR 1 ns ;
-            check(hexbus = expected, msg) ;
-        END PROCEDURE ;
-
-        PROCEDURE wait_first_led IS
-        BEGIN
-            wait_cycles(DB + 4) ;
-            IF current_led < 0 THEN
-                WAIT UNTIL current_led >= 0 FOR LIMIT ;
-                WAIT FOR 1 ns ;
-            END IF ;
-            check(current_led >= 0, "First run LED must be one-hot") ;
-        END PROCEDURE ;
-
-        PROCEDURE next_led IS
-            VARIABLE old_leds : STD_LOGIC_VECTOR(9 DOWNTO 0) ;
-            VARIABLE old_digit : INTEGER ;
-            VARIABLE start_time : TIME ;
-        BEGIN
-            old_leds := leds ;
-            old_digit := current_led ;
-            start_time := NOW ;
-            WAIT UNTIL leds /= old_leds FOR LIMIT ;
-            WAIT FOR 1 ns ;
-            delta_t := NOW - start_time ;
-            check(leds /= old_leds AND old_digit >= 0 AND current_led >= 0,
-                  "LED must change and remain one-hot") ;
-            check(current_led = (old_digit + 1) MOD 10, "LED order/wrap") ;
-        END PROCEDURE ;
-
-        PROCEDURE seek_digit ( wanted : IN INTEGER ) IS
-        BEGIN
-            FOR i IN 1 TO 10 LOOP
-                next_led ;
-                EXIT WHEN current_led = wanted ;
-            END LOOP ;
-            check(current_led = wanted, "Desired stop digit not reached") ;
-        END PROCEDURE ;
-
-        PROCEDURE expect_got ( prefix : IN STD_LOGIC_VECTOR ; wanted : IN INTEGER ) IS
-        BEGIN
-            IF hexbus(41 DOWNTO 7) /= prefix THEN
-                WAIT UNTIL hexbus(41 DOWNTO 7) = prefix FOR LIMIT ;
-            END IF ;
-            WAIT FOR 1 ns ;
-            check(hexbus(41 DOWNTO 7) = prefix AND hex_digit = wanted,
-                  "Incorrect GOT screen or captured digit") ;
-            check(current_led = wanted, "Captured LED mismatch") ;
-        END PROCEDURE ;
-
+        VARIABLE passed : BOOLEAN ;
+        VARIABLE first_digit, previous_digit : INTEGER ;
+        VARIABLE previous_leds, saved_leds : STD_LOGIC_VECTOR(9 DOWNTO 0) ;
+        VARIABLE step_start, delta_t : TIME ;
     BEGIN
         -- Test 1: Hard reset and release
         key <= "0111" ;
-        wait_cycles(5) ;
-        check(hexbus = SCREEN_BLANK AND leds = "0000000000", "Hard reset") ;
+        FOR clock_cycle IN 1 TO 5 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        passed := hexbus = SCREEN_BLANK AND leds = "0000000000" ;
+        ASSERT passed REPORT "Hard reset" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key <= "1111" ;
-        wait_cycles(DB + 8) ;
-        expect_screen(SCREEN_PROMPT, "Reset release") ;
+        FOR clock_cycle IN 1 TO DB + 8 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        passed := hexbus = SCREEN_PROMPT ;
+        ASSERT passed REPORT "Speed prompt" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
 
         -- Test 2: Reject one invalid speed, then accept easy
         sw(2 DOWNTO 0) <= "011" ;
-        wait_cycles(DB + 6) ;
+        FOR clock_cycle IN 1 TO DB + 6 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
         key(0) <= '0' ;
-        wait_cycles(5) ;
+        FOR clock_cycle IN 1 TO 5 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
         key(0) <= '1' ;
-        expect_screen(SCREEN_ERROR, "Invalid speed rejected") ;
-        wait_cycles(DB + 6) ;
-        sw(2 DOWNTO 0) <= "001" ;
-        wait_cycles(DB + 6) ;
-        key(0) <= '0' ;
-        wait_cycles(5) ;
-        key(0) <= '1' ;
-        expect_screen(SCREEN_EASY, "Easy speed confirmed") ;
-        IF hexbus(41 DOWNTO 7) /= TARGET_PREFIX THEN
-            WAIT UNTIL hexbus(41 DOWNTO 7) = TARGET_PREFIX FOR LIMIT ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus = SCREEN_ERROR ;
+        END LOOP ;
+        passed := hexbus = SCREEN_ERROR ;
+        ASSERT passed REPORT "Invalid speed rejected" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
         END IF ;
-        WAIT FOR 1 ns ;
-        check(hexbus(41 DOWNTO 7) = TARGET_PREFIX AND hex_digit >= 0,
-              "Invalid target screen") ;
-        expect_screen(SCREEN_P1, "P1 ready") ;
+        FOR clock_cycle IN 1 TO DB + 6 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        sw(2 DOWNTO 0) <= "001" ;
+        FOR clock_cycle IN 1 TO DB + 6 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        key(0) <= '0' ;
+        FOR clock_cycle IN 1 TO 5 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        key(0) <= '1' ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus = SCREEN_EASY ;
+        END LOOP ;
+        passed := hexbus = SCREEN_EASY ;
+        ASSERT passed REPORT "Easy speed confirmed" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus(41 DOWNTO 7) = TARGET_PREFIX ;
+        END LOOP ;
+        passed := hexbus(41 DOWNTO 7) = TARGET_PREFIX AND hex_digit >= 0 ;
+        ASSERT passed REPORT "Invalid target screen" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus = SCREEN_P1 ;
+        END LOOP ;
+        passed := hexbus = SCREEN_P1 ;
+        ASSERT passed REPORT "P1 ready" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
 
         -- Test 3: Start P1, check LED order and locked speed
         key(0) <= '0' ;
-        wait_first_led ;
+        FOR clock_cycle IN 1 TO DB + 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN current_led >= 0 ;
+        END LOOP ;
+        passed := current_led >= 0 ;
+        ASSERT passed REPORT "First run LED must be one-hot" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         first_digit := current_led ;
         key(0) <= '1' ;
         sw(2 DOWNTO 0) <= "100" ;
-        next_led ;
-        next_led ;
-        check(ABS(delta_t - 64 * PERIOD) <= 2 ns, "Speed changed during run") ;
+        FOR j IN 1 TO 2 LOOP
+            previous_leds := leds ;
+            previous_digit := current_led ;
+            step_start := NOW ;
+            FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+                EXIT WHEN leds /= previous_leds ;
+            END LOOP ;
+            delta_t := NOW - step_start ;
+            passed := leds /= previous_leds AND previous_digit >= 0 AND current_led >= 0 ;
+            ASSERT passed REPORT "LED must change and remain one-hot" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            passed := current_led = (previous_digit + 1) MOD 10 ;
+            ASSERT passed REPORT "LED order/wrap" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        passed := ABS(delta_t - 64 * PERIOD) <= 2 ns ;
+        ASSERT passed REPORT "Speed changed during run" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
 
         -- Test 4: Soft reset during P1 run, then restart
         key(2) <= '0' ;
-        wait_cycles(DB + 10) ;
-        expect_screen(SCREEN_P1, "Soft reset must return to P1 ready") ;
+        FOR clock_cycle IN 1 TO DB + 10 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus = SCREEN_P1 ;
+        END LOOP ;
+        passed := hexbus = SCREEN_P1 ;
+        ASSERT passed REPORT "Soft reset must return to P1 ready" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         saved_leds := leds ;
-        WAIT UNTIL leds /= saved_leds FOR 65 * PERIOD ;
-        check(leds = saved_leds, "Soft reset must stop sequence") ;
+        FOR clock_cycle IN 1 TO 65 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN leds /= saved_leds ;
+        END LOOP ;
+        passed := leds = saved_leds ;
+        ASSERT passed REPORT "Soft reset must stop sequence" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key(2) <= '1' ;
-        wait_cycles(DB + 6) ;
+        FOR clock_cycle IN 1 TO DB + 6 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
         key(0) <= '0' ;
-        wait_first_led ;
-        check(current_led >= 0 AND current_led = first_digit, "Soft reset changed start digit") ;
+        FOR clock_cycle IN 1 TO DB + 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN current_led >= 0 ;
+        END LOOP ;
+        passed := current_led >= 0 ;
+        ASSERT passed REPORT "First run LED must be one-hot" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        passed := current_led >= 0 AND current_led = first_digit ;
+        ASSERT passed REPORT "Soft reset changed start digit" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key(0) <= '1' ;
 
         -- Test 5: P1 captures digit 3; keep Stop held
-        seek_digit(3) ;
+        FOR j IN 1 TO 10 LOOP
+            previous_leds := leds ;
+            previous_digit := current_led ;
+            step_start := NOW ;
+            FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+                EXIT WHEN leds /= previous_leds ;
+            END LOOP ;
+            delta_t := NOW - step_start ;
+            passed := leds /= previous_leds AND previous_digit >= 0 AND current_led >= 0 ;
+            ASSERT passed REPORT "LED must change and remain one-hot" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            passed := current_led = (previous_digit + 1) MOD 10 ;
+            ASSERT passed REPORT "LED order/wrap" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            EXIT WHEN current_led = 3 ;
+        END LOOP ;
+        passed := current_led = 3 ;
+        ASSERT passed REPORT "Desired stop digit not reached" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key(1) <= '0' ;
-        expect_got(P1_GOT, 3) ;
-        expect_screen(SCREEN_P2, "P2 ready") ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus(41 DOWNTO 7) = P1_GOT ;
+        END LOOP ;
+        passed := hexbus(41 DOWNTO 7) = P1_GOT AND hex_digit = 3 ;
+        ASSERT passed REPORT "Incorrect GOT screen or captured digit" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        passed := current_led = 3 ;
+        ASSERT passed REPORT "Captured LED mismatch" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus = SCREEN_P2 ;
+        END LOOP ;
+        passed := hexbus = SCREEN_P2 ;
+        ASSERT passed REPORT "P2 ready" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
 
         -- Test 6: Held Stop must not stop P2; bouncing Stop captures 4
         key(0) <= '0' ;
-        wait_first_led ;
+        FOR clock_cycle IN 1 TO DB + 4 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN current_led >= 0 ;
+        END LOOP ;
+        passed := current_led >= 0 ;
+        ASSERT passed REPORT "First run LED must be one-hot" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key(0) <= '1' ;
-        next_led ;
-        next_led ;
-        check(hexbus = SCREEN_P2, "Held Stop captured P2") ;
+        FOR j IN 1 TO 2 LOOP
+            previous_leds := leds ;
+            previous_digit := current_led ;
+            step_start := NOW ;
+            FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+                EXIT WHEN leds /= previous_leds ;
+            END LOOP ;
+            delta_t := NOW - step_start ;
+            passed := leds /= previous_leds AND previous_digit >= 0 AND current_led >= 0 ;
+            ASSERT passed REPORT "LED must change and remain one-hot" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            passed := current_led = (previous_digit + 1) MOD 10 ;
+            ASSERT passed REPORT "LED order/wrap" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+        END LOOP ;
+        passed := hexbus = SCREEN_P2 ;
+        ASSERT passed REPORT "Held Stop captured P2" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key(1) <= '1' ;
-        wait_cycles(DB + 6) ;
-        seek_digit(4) ;
+        FOR clock_cycle IN 1 TO DB + 6 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        FOR j IN 1 TO 10 LOOP
+            previous_leds := leds ;
+            previous_digit := current_led ;
+            step_start := NOW ;
+            FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+                WAIT UNTIL clk = '1' ;
+                WAIT FOR 1 ns ;
+                EXIT WHEN leds /= previous_leds ;
+            END LOOP ;
+            delta_t := NOW - step_start ;
+            passed := leds /= previous_leds AND previous_digit >= 0 AND current_led >= 0 ;
+            ASSERT passed REPORT "LED must change and remain one-hot" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            passed := current_led = (previous_digit + 1) MOD 10 ;
+            ASSERT passed REPORT "LED order/wrap" SEVERITY ERROR ;
+            IF NOT passed THEN
+                errors := errors + 1 ;
+            END IF ;
+            EXIT WHEN current_led = 4 ;
+        END LOOP ;
+        passed := current_led = 4 ;
+        ASSERT passed REPORT "Desired stop digit not reached" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key(1) <= '0' ;
-        wait_cycles(1) ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
         key(1) <= '1' ;
-        wait_cycles(1) ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
         key(1) <= '0' ;
-        expect_got(P2_GOT, 4) ;
+        FOR clock_cycle IN 1 TO LIMIT_CYCLES LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+            EXIT WHEN hexbus(41 DOWNTO 7) = P2_GOT ;
+        END LOOP ;
+        passed := hexbus(41 DOWNTO 7) = P2_GOT AND hex_digit = 4 ;
+        ASSERT passed REPORT "Incorrect GOT screen or captured digit" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
+        passed := current_led = 4 ;
+        ASSERT passed REPORT "Captured LED mismatch" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
 
         -- Test 7: Hard reset with other buttons active
         key <= "0001" ;
-        wait_cycles(8) ;
-        check(hexbus = SCREEN_BLANK AND leds = "0000000000", "Hard reset priority") ;
+        FOR clock_cycle IN 1 TO 8 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        passed := hexbus = SCREEN_BLANK AND leds = "0000000000" ;
+        ASSERT passed REPORT "Hard reset priority" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
         key <= "1111" ;
-        wait_cycles(DB + 8) ;
-        expect_screen(SCREEN_PROMPT, "Return to speed prompt") ;
+        FOR clock_cycle IN 1 TO DB + 8 LOOP
+            WAIT UNTIL clk = '1' ;
+            WAIT FOR 1 ns ;
+        END LOOP ;
+        passed := hexbus = SCREEN_PROMPT ;
+        ASSERT passed REPORT "Return to speed prompt" SEVERITY ERROR ;
+        IF NOT passed THEN
+            errors := errors + 1 ;
+        END IF ;
 
         IF errors = 0 THEN
             REPORT "tb_InputTop: PASS" SEVERITY NOTE ;
