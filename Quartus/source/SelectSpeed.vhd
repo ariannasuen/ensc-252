@@ -46,7 +46,8 @@ ARCHITECTURE Behavior OF SelectSpeed IS
 		PROCESS ( clk )
 		BEGIN
 			IF rising_edge(clk) THEN
-			
+
+			-- priority: reset > latch
 				IF ( reset = '1' ) THEN
 					rawinput    <= "000" ;
 					cleaninput  <= "000" ;
@@ -55,29 +56,34 @@ ARCHITECTURE Behavior OF SelectSpeed IS
 					
 					FF1 <= "000" ;
 					FF2 <= "000" ;
-					
+
+				-- default speed is easy
 					speedreg <= "001" ;
 						
 				ELSE
 					FF1 <= speedselect ;
 					FF2 <= FF1 ;
-					
+
+				-- intitialize process
 					IF ( FF2 /= rawinput ) THEN
 						rawinput <= FF2 ;
 						stablecount <= 0 ;
 						ready <= '0' ;
 					ELSE
-						
+
+					-- implements wait time for clean input
 						IF ( stablecount < (STABLECYCLES - 1) ) THEN
 							stablecount <= stablecount + 1;
 						ELSE
+					-- after wait time, input is received via signals
 							cleaninput  <= rawinput ;
 							stablecount <= STABLECYCLES ;
 							ready <= '1' ;
 						END IF ;
 					
 					END IF ;
-					
+
+				-- latches current input via speedreg
 					IF ( latch = '1' AND ready = '1' AND  (cleaninput = "001" OR cleaninput = "010" OR cleaninput = "100") ) THEN
 							speedreg <= cleaninput ;
 					END IF ;
@@ -103,7 +109,8 @@ ARCHITECTURE Behavior OF SelectSpeed IS
 			END IF ;
 			
 		END PROCESS ;
-		
+				
+-- connects signals to input
 	syncspeed  <= cleaninput ;
 	speedlatch <= speedreg ;
 
