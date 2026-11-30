@@ -41,15 +41,14 @@ ARCHITECTURE test OF tb_DisplayLogic IS
                   ledrsig      : OUT STD_LOGIC_VECTOR( 9 DOWNTO 0 ) ) ;
     END COMPONENT ;
 
-    -- Types
     TYPE glyph_table IS ARRAY( 0 TO 31 ) OF STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
     TYPE binary4_table IS ARRAY ( 0 TO 15 ) OF STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
     TYPE led_table IS ARRAY ( 0 TO 9 ) OF STD_LOGIC_VECTOR( 9 DOWNTO 0 ) ;
 
-    -- Constants
     CONSTANT PERIOD : TIME := 20 ns ;
 
-    -- Binary lookup tables
+-- for HEX segment displays
+-- from SegDecoder
     CONSTANT glyph : glyph_table := (
         "1000000", "1111001", "0100100", "0110000",
         "0011001", "0010010", "0000010", "1111000",
@@ -60,10 +59,12 @@ ARCHITECTURE test OF tb_DisplayLogic IS
         "0110111", "0100001", "0001001", "1111111",
         "1111111", "1111111", "1111111", "1111111") ;
 
+-- for statecode
     CONSTANT binary4 : binary4_table := (
         "0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
         "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111") ;
 
+-- for ledrsig
     CONSTANT led_pattern : led_table := (
         "0000000001", "0000000010", "0000000100", "0000001000", "0000010000", "0000100000", "0001000000", "0010000000", "0100000000", "1000000000") ;
 
@@ -83,12 +84,14 @@ ARCHITECTURE test OF tb_DisplayLogic IS
     SIGNAL speed   : STD_LOGIC_VECTOR( 2 DOWNTO 0 ) := "001" ;
     SIGNAL target  : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
     SIGNAL p1      : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+-- P1 and P2 capture signals
     SIGNAL p2      : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
     SIGNAL code    : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
     SIGNAL digit   : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+-- P1 and P2 score signals
     SIGNAL score1  : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
     SIGNAL score2  : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
-
+-- disp0, disp 1, disp2, disp3, disp4, disp5 signals
     SIGNAL h0 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
     SIGNAL h1 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
     SIGNAL h2 : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
@@ -104,32 +107,31 @@ BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
 
-    dut : DisplayLogic
-        PORT MAP    ( clk          => clk,
-                      reset        => reset,
-                      activeplayer => player,
-                      speed        => speed,
-                      target       => target,
-                      P1win        => w1,
-                      P2win        => w2,
-                      tie          => tie,
-                      P1capture    => p1,
-                      P2capture    => p2,
-                      statecode    => code,
-                      sequence     => digit,
-                      P1valid      => v1,
-                      P2valid      => v2,
-                      P1score      => score1,
-                      P2score      => score2,
-                      invalidspeed => invalid,
-                      speedreject  => rejectsig,
-                      disp0        => h0,
-                      disp1        => h1,
-                      disp2        => h2,
-                      disp3        => h3,
-                      disp4        => h4,
-                      disp5        => h5,
-                      ledrsig      => leds ) ;
+    DUT : DisplayLogic PORT MAP    ( clk          => clk,
+                                     reset        => reset,
+                                     activeplayer => player,
+                                     speed        => speed,
+                                     target       => target,
+                                     P1win        => w1,
+                                     P2win        => w2,
+                                     tie          => tie,
+                                     P1capture    => p1,
+                                     P2capture    => p2,
+                                     statecode    => code,
+                                     sequence     => digit,
+                                     P1valid      => v1,
+                                     P2valid      => v2,
+                                     P1score      => score1,
+                                     P2score      => score2,
+                                     invalidspeed => invalid,
+                                     speedreject  => rejectsig,
+                                     disp0        => h0,
+                                     disp1        => h1,
+                                     disp2        => h2,
+                                     disp3        => h3,
+                                     disp4        => h4,
+                                     disp5        => h5,
+                                     ledrsig      => leds ) ;
 
     hexbus <= h5 & h4 & h3 & h2 & h1 & h0 ;
 
@@ -141,67 +143,93 @@ BEGIN
         VARIABLE passed       : BOOLEAN ;
 
     BEGIN
-
-        -- Test fixed screens and the variable target/result positions.
-        -- glyph indexes use the SegDecoder code table above.
+        
         FOR screen IN 0 TO 20 LOOP
             CASE screen IS
+-- test 1: reset
+    -- screen should be blank
                 WHEN 0 =>
-                    -- Hard reset
                     reset <= '1' ;
                     expected_hex := glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27) ;
+-- test 2: SPEEDSELECT prompt
+    -- screen should say "SP=---"
                 WHEN 1 =>
-                    -- Speed prompt
                     reset <= '0' ;
                     code <= "0000" ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(23) & glyph(23) & glyph(23) ;
-               WHEN 2 | 3 =>
-						 -- Reject and persistent error
-						 invalid <= '1' ;
-						 IF screen = 2 THEN
-							  rejectsig <= '1' ;
-						 ELSE
-							  rejectsig <= '0' ;
-						 END IF ;
-						 expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(18) & glyph(18) ;
+-- test 3: SPEEDSELECT invalid
+    -- screen should say "SP=Err"
+    -- invalid and rejectsig = '1'
+    -- invalid = '1' and rejectsig = '0'
+                WHEN 2 | 3 =>
+                    invalid <= '1' ;
+                    IF screen = 2 THEN
+                        rejectsig <= '1' ;
+                    ELSE
+                        rejectsig <= '0' ;
+                    END IF ;
+                    expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(18) & glyph(18) ;
+-- test 4: return to SPEEDSELECT prompt when invalid speed cleared
+    -- screen should say "SP=---"
+    -- inavlid and rejectsig = '0'
                 WHEN 4 =>
-                    -- Error clears
                     invalid <= '0' ;
                     rejectsig <= '0' ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(23) & glyph(23) & glyph(23) ;
+-- test 5: SPEEDDISP easy
+    -- screen should say "SP=EAS"
+    -- code = "0001", speed = "001"
                 WHEN 5 =>
-                    -- Easy
                     code <= "0001" ;
                     speed <= "001" ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(10) & glyph(19) ;
+-- test 6: SPEEDDISP medium
+    -- screen should say "SP=MEd"
+    -- speed = "010"
                 WHEN 6 =>
-                    -- Medium
                     speed <= "010" ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(15) & glyph(11) & glyph(25) ;
+-- test 7: SPEEDDISP hard
+    -- screen should say "SP=HAR"
+    -- speed = "100"
                 WHEN 7 =>
-                    -- Hard
                     speed <= "100" ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(26) & glyph(10) & glyph(18) ;
+-- test 8: SPEEDDISP invalid speed
+    -- screen should say "SP=Err"
                 WHEN 8 =>
-                    -- Invalid confirmed speed should indicate error
                     speed <= "000" ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(18) & glyph(18) ;
+-- test 9: TARGETDISP display
+    -- target = 6,
+    -- screens hould say "tARg=6"
                 WHEN 9 =>
-                    -- Target 6
+                    speed <= "100" ;
                     code <= "0011" ;
                     target <= "0110" ;
                     expected_hex := glyph(20) & glyph(10) & glyph(18) & glyph(12) & glyph(24) & glyph(6) ;
+-- test 10: P1READY display
+    -- screen should say "P1PLAY"
+    -- code = "0010"
                 WHEN 10 =>
-                    -- P1 ready
                     code <= "0010" ;
                     player <= '0' ;
                     expected_hex := glyph(17) & glyph(1) & glyph(17) & glyph(14) & glyph(10) & glyph(22) ;
+-- test 11: P1PLAY display
+    -- screen should say "P1PLAY"
+    -- code = "0110"
+    -- digit = 
                 WHEN 11 =>
-                    -- P1 running
                     code <= "0110" ;
                     expected_hex := glyph(17) & glyph(1) & glyph(17) & glyph(14) & glyph(10) & glyph(22) ;
+-- est 12: P1RESULT valid result
+    -- screen should say "P1got"
+    -- v1 = '1'
+    -- saves P1capture as 9
+-- test 13: P1RESULT invalid result
+    -- screen should say "P1got-"
+    -- v1 = '0'
                 WHEN 12 | 13 =>
-                    -- P1 result / invalid result
                     code <= "0111" ;
                     p1 <= "1001" ;
                     IF screen = 12 THEN
@@ -211,18 +239,30 @@ BEGIN
                         v1 <= '0' ;
                         expected_hex := glyph(17) & glyph(1) & glyph(12) & glyph(16) & glyph(20) & glyph(23) ;
                     END IF ;
+-- test 14: P2READY display
+    -- screen should say "P2PLAY"
+    -- code = "0101"
+    -- player = '1', switches to P2
                 WHEN 14 =>
-                    -- P2 ready
                     code <= "0101" ;
                     player <= '1' ;
                     expected_hex := glyph(17) & glyph(2) & glyph(17) & glyph(14) & glyph(10) & glyph(22) ;
+-- test 15: P2PLAY display
+    -- screen should say "P2PLAY"
+    -- code = "0100"
+    -- digit = "0011" = 3
                 WHEN 15 =>
-                    -- P2 run
                     code <= "0100" ;
                     digit <= "0011" ;
                     expected_hex := glyph(17) & glyph(2) & glyph(17) & glyph(14) & glyph(10) & glyph(22) ;
+-- test 16: P2RESULT valid result
+    -- screen should say "P2got3"
+    -- v2 = '1'
+    -- P2capture should be saved as 3
+-- test 17: P2RESULT invalid result
+    -- screen should say "P2got-"
+    -- v2 = '0'
                 WHEN 16 | 17 =>
-                    -- P2 result / invalid result
                     code <= "1100" ;
                     p2 <= "0011" ;
                     IF screen = 16 THEN
@@ -232,18 +272,35 @@ BEGIN
                         v2 <= '0' ;
                         expected_hex := glyph(17) & glyph(2) & glyph(12) & glyph(16) & glyph(20) & glyph(23) ;
                     END IF ;
+-- test 18: COMPARE display - P1win
+    -- screen should say "P1LUIN"
                 WHEN 18 =>
-                    -- P1 winner
                     code <= "1101" ;
+                    v1 <= '1' ;
+                    v2 <= '1' ;
+                    p1 <= "0110" ;
+                    p2 <= "0011" ;
+                    score1 <= "0000" ;
+                    score2 <= "0011" ;
                     w1 <= '1' ;
+                    w2 <= '0' ;
+                    tie <= '0' ;
                     expected_hex := glyph(17) & glyph(1) & glyph(14) & glyph(21) & glyph(13) & glyph(15) ;
+-- test 19: COMPAE display - P2win
+    -- screen should say "P2LUIN"
                 WHEN 19 =>
-                    -- P2 winner
+                    p1 <= "1001" ;
+                    p2 <= "0110" ;
+                    score1 <= "0011" ;
+                    score2 <= "0000" ;
                     w1 <= '0' ;
                     w2 <= '1' ;
                     expected_hex := glyph(17) & glyph(2) & glyph(14) & glyph(21) & glyph(13) & glyph(15) ;
+-- tet 20: COMPARE display - tie
+    -- screen should sau "P12tIE"
                 WHEN OTHERS =>
-                    -- Tie
+                    p2 <= "0011" ;
+                    score2 <= "0011" ;
                     w2 <= '0' ;
                     tie <= '1' ;
                     expected_hex := glyph(17) & glyph(1) & glyph(2) & glyph(20) & glyph(13) & glyph(11) ;
@@ -257,7 +314,7 @@ BEGIN
                 errors := errors + 1 ;
             END IF ;
 
-            -- Test the 10 LEDs during P1 RUN.
+-- test 21: P1PLAY LED outputs
             IF screen = 11 THEN
                 FOR d IN 0 TO 9 LOOP
                     digit <= binary4(d) ;
@@ -270,6 +327,9 @@ BEGIN
                     END IF ;
                 END LOOP ;
             END IF ;
+-- test 22:  keeps certain LEDS on at certain states
+    -- LEDR(9) is on when "P1got9" screen is on
+    -- LEDR(3) is on when "P2got3" screen is on
             CASE screen IS
                 WHEN 0 | 4 =>
                     passed := leds = "0000000000" ;
@@ -286,21 +346,40 @@ BEGIN
             IF NOT passed THEN
                 errors := errors + 1 ;
             END IF ;
+                
+-- test 23: LEDS stay on
+    -- after 3 clock cycles, makes sure that LEDR and HEX displays have not changed
             IF screen = 18 OR screen = 19 OR screen = 20 THEN
                 saved_leds := leds ;
-                WAIT FOR 3 * PERIOD ;
-                passed := leds = saved_leds ;
-                ASSERT passed REPORT "Winner/tie LEDs did not hold" SEVERITY ERROR ;
-                IF NOT passed THEN
-                    errors := errors + 1 ;
-                END IF ;
+                FOR cycle IN 1 TO 3 LOOP
+                    WAIT UNTIL clk = '1' ;
+                    WAIT FOR 1 ns ;
+                    passed := leds = saved_leds AND hexbus = expected_hex ;
+                    ASSERT passed REPORT "Winner/tie display did not hold" SEVERITY ERROR ;
+                    IF NOT passed THEN
+                        errors := errors + 1 ;
+                    END IF ;
+                END LOOP ;
             END IF ;
         END LOOP ;
+
+-- test 25: return to SPEEDSELECT
+    -- screen should go back to "SP=---"
         code <= "0000" ;
+        player <= '0' ;
+        w1 <= '0' ;
+        w2 <= '0' ;
+        tie <= '0' ;
+        v1 <= '0' ;
+        v2 <= '0' ;
+        p1 <= "0000" ;
+        p2 <= "0000" ;
+        score1 <= "0000" ;
+        score2 <= "0000" ;
+        expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(23) & glyph(23) & glyph(23) ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
-        passed := leds = "0000000000" AND
-                  hexbus = (glyph(19) & glyph(17) & glyph(24) & glyph(23) & glyph(23) & glyph(23)) ;
+        passed := leds = "0000000000" AND hexbus = expected_hex ;
         ASSERT passed REPORT "Leaving comparison must clear winner indication" SEVERITY ERROR ;
         IF NOT passed THEN
             errors := errors + 1 ;
@@ -313,4 +392,5 @@ BEGIN
         finished <= TRUE ;
         WAIT ;
     END PROCESS ;
+
 END test ;
