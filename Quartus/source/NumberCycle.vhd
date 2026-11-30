@@ -4,9 +4,6 @@
 -- Purpose: 0-9 sequence scaled to ClockSpeed speed
 -- Responsibility: Vijeta Dhalla
 -- Adapted material: none
-
--- notes:
-	-- add priority: reset > load > stop > enable + seqeunce
 	
 LIBRARY ieee ;
 USE ieee.std_logic_1164.all ;
@@ -29,7 +26,8 @@ ARCHITECTURE Behavior OF NumberCycle IS
 	SIGNAL reg : unsigned( 3 downto 0) := ( others => '0' ) ;
 	
 	BEGIN
-	
+
+	-- priority: hardreset > load > stop + enable
 		PROCESS ( clk ) 
 		BEGIN
 			IF rising_edge( clk ) THEN
@@ -65,7 +63,7 @@ ARCHITECTURE Behavior OF NumberCycle IS
 			END IF ;
 		END PROCESS ;
 	
-	-- sets register value as player's captured digit 
+-- connects signal to output
 	digit <= STD_LOGIC_VECTOR( reg );
 	
 END Behavior ;
