@@ -1,4 +1,4 @@
--- File: tb_MainFSM
+-- File: tb_MainFSM.vhd
 -- Group: 40
 -- Author(s): Vijeta Dhalla, Arianna Suen
 -- Purpose: test tb_MainFSM
