@@ -24,22 +24,24 @@ ARCHITECTURE test OF tb_CaptureResult IS
                   valid    : OUT STD_LOGIC ) ;
     END COMPONENT ;
 
-    -- Constants
     CONSTANT PERIOD : TIME := 20 ns ;
 
-    -- Signals
     SIGNAL clk      : STD_LOGIC := '0' ;
     SIGNAL finished : BOOLEAN := FALSE ;
 
     SIGNAL reset : STD_LOGIC := '1' ;
+-- clear inputs
     SIGNAL clr1  : STD_LOGIC := '0' ;
     SIGNAL clr2  : STD_LOGIC := '0' ;
+-- flag/enable inputs
     SIGNAL flag1 : STD_LOGIC := '0' ;
     SIGNAL flag2 : STD_LOGIC := '0' ;
     SIGNAL stop  : STD_LOGIC := '0' ;
     SIGNAL digit : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+-- stored digits
     SIGNAL d1    : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
     SIGNAL d2    : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
+-- validity checks
     SIGNAL v1    : STD_LOGIC ;
     SIGNAL v2    : STD_LOGIC ;
 
@@ -47,7 +49,7 @@ BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
 
-    p1 : CaptureResult
+    P1 : CaptureResult
         PORT MAP    ( clk      => clk,
                       reset    => reset,
                       clear    => clr1,
@@ -57,7 +59,7 @@ BEGIN
                       capture  => d1,
                       valid    => v1 ) ;
 
-    p2 : CaptureResult
+    P2 : CaptureResult
         PORT MAP    ( clk      => clk,
                       reset    => reset,
                       clear    => clr2,
@@ -76,6 +78,8 @@ BEGIN
 
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
+
+    -- test 1: capture without flag/enable
         reset <= '0' ;
         digit <= "0111" ;
         stop <= '1' ;
@@ -86,6 +90,9 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 2: P1 capture    
+            -- flag1 = '1', so now previous inputs should result in digit being stored
         flag1 <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
@@ -94,6 +101,9 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 3: keeping stop value
+            -- changing digit when stop is '0' should not affect d1(stored value)
         stop <= '0' ;
         digit <= "0010" ;
         WAIT UNTIL clk = '1' ;
@@ -103,6 +113,11 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 4: P2enable on when P1enable still on
+            -- d1 should not be overwritten
+    -- test 5: P2capture
+            -- d2 should have a saved value
         stop <= '1' ;
         flag2 <= '1' ;
         WAIT UNTIL clk = '1' ;
@@ -117,6 +132,11 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 6: priority: soft reset > capture
+            -- clear's output happens even if stop and flag are '1'
+    -- test 7: clears are independent
+            -- P1's d1 shouldn't be affected by P2's clear
         clr2 <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
@@ -130,6 +150,9 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 8: P1clear when stop is '0'
+            -- d1 should be reset to "0000"
         stop <= '0' ;
         clr1 <= '1' ;
         WAIT UNTIL clk = '1' ;
@@ -139,11 +162,15 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 9: priority: hard reset > capture
+            -- when both d1 and d2 have values, reset should set them both to "0000"
+            -- reset should also set v1 and v2 to '0'
         clr1 <= '0' ;
         clr2 <= '0' ;
         stop <= '1' ;
         WAIT UNTIL clk = '1' ;
-        WAIT FOR 1 ns ;
+        WAIT FOR 1 ns ;  
         reset <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
@@ -159,5 +186,6 @@ BEGIN
         END IF ;
         finished <= TRUE ;
         WAIT ;
+            
     END PROCESS ;
 END test ;
