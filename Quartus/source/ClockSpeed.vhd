@@ -23,6 +23,7 @@ END ClockSpeed;
 
 ARCHITECTURE Behavior OF ClockSpeed IS
 
+-- N-bit register
 	SIGNAL count_reg   : unsigned( N-1 downto 0 ) := ( others => '0' );
 	SIGNAL countsize   : INTEGER RANGE 0 TO N-1 := medium; -- initialized at medium speed
 
@@ -45,7 +46,8 @@ BEGIN
         END CASE;
     END PROCESS;
 
-    -- implements hard reset and enable
+-- priority: hardreset > enable
+	-- no clear bc clear is ignored during speedselect
 		-- counter runs when enable = '1'
 		-- counter clears when enable = '0' or reset = '1'
     PROCESS ( clk )
@@ -59,6 +61,7 @@ BEGIN
         END IF;
     END PROCESS;
 
+-- connect signal to output
     speed <= count_reg( countsize );
 	
 END Behavior ;
