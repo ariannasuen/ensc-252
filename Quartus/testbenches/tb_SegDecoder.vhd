@@ -1,3 +1,10 @@
+-- File: tb_SegDecoder.vhd
+-- Group: 40
+-- Author(s): Vijeta Dhalla, Arianna Suen
+-- Purpose: testSegDecoder
+-- Responsibility: Arianna Suen
+-- Adapted material: Lab 2 "tb_OddThing.vhd"
+
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 
@@ -7,72 +14,161 @@ END tb_SegDecoder ;
 ARCHITECTURE test OF tb_SegDecoder IS
 
     COMPONENT SegDecoder IS
-        PORT    ( D : IN  STD_LOGIC_VECTOR ( 4 DOWNTO 0 ) ;
-                  Y : OUT STD_LOGIC_VECTOR ( 6 DOWNTO 0 ) ) ;
+        PORT    ( D : IN  STD_LOGIC_VECTOR( 4 DOWNTO 0 ) ;
+                  Y : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ) ;
     END COMPONENT ;
 
-    -- Types
-    TYPE glyph_table IS ARRAY( 0 TO 31 ) OF STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
-    TYPE binary5_table IS ARRAY ( 0 TO 31 ) OF STD_LOGIC_VECTOR( 4 DOWNTO 0 ) ;
-
-    -- Constants
     CONSTANT PERIOD : TIME := 20 ns ;
-
-    -- Binary lookup tables
-    CONSTANT glyph : glyph_table := (
-        "1000000", "1111001", "0100100", "0110000",
-        "0011001", "0010010", "0000010", "1111000",
-        "0000000", "0011000", "0001000", "0000110",
-        "0010000", "1111001", "1000111", "1001000",
-        "0011100", "0001100", "0101111", "0010010",
-        "1001110", "1000001", "0011001", "0111111",
-        "0110111", "0100001", "0001001", "1111111",
-        "1111111", "1111111", "1111111", "1111111") ;
-
-    CONSTANT binary5 : binary5_table := (
-        "00000", "00001", "00010", "00011", "00100", "00101", "00110", "00111",
-        "01000", "01001", "01010", "01011", "01100", "01101", "01110", "01111",
-        "10000", "10001", "10010", "10011", "10100", "10101", "10110", "10111",
-        "11000", "11001", "11010", "11011", "11100", "11101", "11110", "11111") ;
-
-    -- Signals
-    SIGNAL clk      : STD_LOGIC := '0' ;
-    SIGNAL finished : BOOLEAN := FALSE ;
 
     SIGNAL d : STD_LOGIC_VECTOR( 4 DOWNTO 0 ) := "00000" ;
     SIGNAL y : STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
 
 BEGIN
 
-    clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
-
-    dut : SegDecoder
-        PORT MAP    ( D => d,
-                      Y => y ) ;
+    DUT : SegDecoder PORT MAP    ( D => d,
+                                   Y => y ) ;
 
     stimulus : PROCESS
 
-        VARIABLE errors : NATURAL := 0 ;
-        VARIABLE passed : BOOLEAN ;
-
     BEGIN
 
-        FOR i IN 0 TO 31 LOOP
-            d <= binary5(i) ;
-            WAIT FOR 20 ns ;
-            passed := y = glyph(i) ;
-            ASSERT passed REPORT "Glyph code " & INTEGER'IMAGE(i) & " mismatch" SEVERITY ERROR ;
-            IF NOT passed THEN
-                errors := errors + 1 ;
-            END IF ;
-        END LOOP ;
-        REPORT "M has no code assigned; select and document an encoding before adding its assertion" SEVERITY WARNING ;
-        IF errors = 0 THEN
-            REPORT "tb_SegDecoder: PASS" SEVERITY NOTE ;
-        ELSE
-            REPORT "tb_SegDecoder: FAIL, " & INTEGER'IMAGE(errors) & " checks failed" SEVERITY ERROR ;
-        END IF ;
-        finished <= TRUE ;
+-- test 1: tests outputs for decimal 0-9
+        d <= "00000" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1000000" REPORT "Digit 0 mismatch" SEVERITY FAILURE ;
+
+        d <= "00001" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111001" REPORT "Digit 1 mismatch" SEVERITY FAILURE ;
+
+        d <= "00010" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0100100" REPORT "Digit 2 mismatch" SEVERITY FAILURE ;
+
+        d <= "00011" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0110000" REPORT "Digit 3 mismatch" SEVERITY FAILURE ;
+
+        d <= "00100" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0011001" REPORT "Digit 4 mismatch" SEVERITY FAILURE ;
+
+        d <= "00101" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0010010" REPORT "Digit 5 mismatch" SEVERITY FAILURE ;
+
+        d <= "00110" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0000010" REPORT "Digit 6 mismatch" SEVERITY FAILURE ;
+
+        d <= "00111" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111000" REPORT "Digit 7 mismatch" SEVERITY FAILURE ;
+
+        d <= "01000" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0000000" REPORT "Digit 8 mismatch" SEVERITY FAILURE ;
+
+        d <= "01001" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0011000" REPORT "Digit 9 mismatch" SEVERITY FAILURE ;
+
+
+-- test 2: tests letter / symbol outputs
+        d <= "01010" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0001000" REPORT "Code 10 mismatch" SEVERITY FAILURE ;
+
+        d <= "01011" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0000110" REPORT "Code 11 mismatch" SEVERITY FAILURE ;
+
+        d <= "01100" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0010000" REPORT "Code 12 mismatch" SEVERITY FAILURE ;
+
+        d <= "01101" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111001" REPORT "Code 13 mismatch" SEVERITY FAILURE ;
+
+        d <= "01110" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1000111" REPORT "Code 14 mismatch" SEVERITY FAILURE ;
+
+        d <= "01111" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1001000" REPORT "Code 15 mismatch" SEVERITY FAILURE ;
+
+        d <= "10000" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0011100" REPORT "Code 16 mismatch" SEVERITY FAILURE ;
+
+        d <= "10001" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0001100" REPORT "Code 17 mismatch" SEVERITY FAILURE ;
+
+        d <= "10010" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0101111" REPORT "Code 18 mismatch" SEVERITY FAILURE ;
+
+        d <= "10011" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0010010" REPORT "Code 19 mismatch" SEVERITY FAILURE ;
+
+        d <= "10100" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1001110" REPORT "Code 20 mismatch" SEVERITY FAILURE ;
+
+        d <= "10101" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1000001" REPORT "Code 21 mismatch" SEVERITY FAILURE ;
+
+        d <= "10110" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0011001" REPORT "Code 22 mismatch" SEVERITY FAILURE ;
+
+        d <= "10111" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0111111" REPORT "Code 23 mismatch" SEVERITY FAILURE ;
+
+        d <= "11000" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0110111" REPORT "Code 24 mismatch" SEVERITY FAILURE ;
+
+        d <= "11001" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0100001" REPORT "Code 25 mismatch" SEVERITY FAILURE ;
+
+        d <= "11010" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "0001001" REPORT "Code 26 mismatch" SEVERITY FAILURE ;
+
+-- test 3: tests blank displays ( "when others" cases )
+        d <= "11011" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111111" REPORT "Code 27 must be blank" SEVERITY FAILURE ;
+
+        d <= "11100" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111111" REPORT "Code 28 must be blank" SEVERITY FAILURE ;
+
+        d <= "11101" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111111" REPORT "Code 29 must be blank" SEVERITY FAILURE ;
+
+        d <= "11110" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111111" REPORT "Code 30 must be blank" SEVERITY FAILURE ;
+
+        d <= "11111" ;
+        WAIT FOR PERIOD ;
+        ASSERT y = "1111111" REPORT "Code 31 must be blank" SEVERITY FAILURE ;
+
+
+        REPORT "tb_SegDecoder: PASS" SEVERITY NOTE ;
+
         WAIT ;
+
     END PROCESS ;
+
 END test ;
