@@ -3,7 +3,7 @@
 -- Author(s): Vijeta Dhalla, Arianna Suen
 -- Purpose: component to capture a player's result
 -- Responsibility: Arianna Suen
--- Adapted material: Lab 2 "Oddthing_tb"
+-- Adapted material: Lab 2 "Oddthing_tb.vhd"
 
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
