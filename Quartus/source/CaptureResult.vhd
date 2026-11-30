@@ -5,9 +5,6 @@
 -- Responsibility: Vijeta Dhalla
 -- Adapted material: none
 
--- notes:
-	-- combine "valid" and "flag" variables?
-
 LIBRARY ieee ;
 USE ieee.std_logic_1164.all ;
 
@@ -25,11 +22,12 @@ END CaptureResult ;
 ARCHITECTURE Behavior OF CaptureResult IS
 
 	SIGNAL validsig   : STD_LOGIC := '0';
+-- 4-bit register
 	SIGNAL capturesig : STD_LOGIC_VECTOR( 3 downto 0 ) := (OTHERS => '0') ;
 
 	BEGIN
 	
-	-- add priority: reset > clear > stop
+-- priority: hard reset > soft reset > stop
 		PROCESS ( clk ) 
 		BEGIN
 			IF rising_edge( clk ) THEN
@@ -44,7 +42,8 @@ ARCHITECTURE Behavior OF CaptureResult IS
 		
 			END IF ;
 		END PROCESS ;
-			
+
+-- connect signals back to outputs
 	capture <= capturesig ;
 	valid   <= validsig ;
 
