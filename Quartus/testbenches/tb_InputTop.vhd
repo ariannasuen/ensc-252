@@ -1,7 +1,7 @@
 -- File: tb_InputTop.vhd
 -- Group: 40
 -- Author(s): Vijeta Dhalla, Arianna Suen
--- Purpose: test major ReactionTimer input cases
+-- Purpose: test ReactionTimer input cases
 -- Responsibility: Arianna Suen
 -- Adapted material: Lab 2 "tb_OddThing.vhd"
 
@@ -40,7 +40,7 @@ ARCHITECTURE test OF tb_InputTop IS
 
     CONSTANT PERIOD : TIME := 20 ns ;
     CONSTANT DB : POSITIVE := 4 ;
-    CONSTANT LIMIT_CYCLES : POSITIVE := 1000 ;
+    CONSTANT LIMIT : TIME := 20 us ;
     CONSTANT SCREEN_BLANK  : STD_LOGIC_VECTOR(41 DOWNTO 0) := (OTHERS => '1') ;
     CONSTANT SCREEN_PROMPT : STD_LOGIC_VECTOR(41 DOWNTO 0) := glyph(19)&glyph(17)&glyph(24)&glyph(23)&glyph(23)&glyph(23) ;
     CONSTANT SCREEN_ERROR  : STD_LOGIC_VECTOR(41 DOWNTO 0) := glyph(19)&glyph(17)&glyph(24)&glyph(11)&glyph(18)&glyph(18) ;
@@ -64,30 +64,50 @@ BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
 
-    dut : ReactionTimer
-        GENERIC MAP ( EASYSPEED => 5, MEDIUMSPEED => 4, HARDSPEED => 3,
-                      DEBOUNCE => DB, HOLDCYCLES => 24,
-                      LFSRSEED => "1010110011100001" )
-        PORT MAP ( CLOCK_50 => clk, KEY => key, SW => sw, LEDR => leds,
-                   HEX0 => h0, HEX1 => h1, HEX2 => h2,
-                   HEX3 => h3, HEX4 => h4, HEX5 => h5 ) ;
+-- smalller generic values = faster simulation time
+    DUT : ReactionTimer GENERIC MAP ( EASYSPEED => 5, 
+                                      MEDIUMSPEED => 4, 
+                                      HARDSPEED => 3,
+                                      DEBOUNCE => DB, 
+                                      HOLDCYCLES => 24,
+                                      LFSRSEED => "1010110011100001" )
+                        PORT MAP    ( CLOCK_50 => clk, 
+                                      KEY => key, 
+                                      SW => sw, 
+                                      LEDR => leds,
+                                      HEX0 => h0, 
+                                      HEX1 => h1, 
+                                      HEX2 => h2,
+                                      HEX3 => h3, 
+                                      HEX4 => h4,
+                                      HEX5 => h5 ) ;
 
     hexbus <= h5 & h4 & h3 & h2 & h1 & h0 ;
 
     WITH h0 SELECT
-        hex_digit <= 0 WHEN "1000000", 1 WHEN "1111001",
-                     2 WHEN "0100100", 3 WHEN "0110000",
-                     4 WHEN "0011001", 5 WHEN "0010010",
-                     6 WHEN "0000010", 7 WHEN "1111000",
-                     8 WHEN "0000000", 9 WHEN "0011000",
+        hex_digit <= 0 WHEN "1000000", 
+                     1 WHEN "1111001",
+                     2 WHEN "0100100", 
+                     3 WHEN "0110000",
+                     4 WHEN "0011001", 
+                     5 WHEN "0010010",
+                     6 WHEN "0000010", 
+                     7 WHEN "1111000",
+                     8 WHEN "0000000", 
+                     9 WHEN "0011000",
                     -1 WHEN OTHERS ;
 
     WITH leds SELECT
-        current_led <= 0 WHEN "0000000001", 1 WHEN "0000000010",
-                       2 WHEN "0000000100", 3 WHEN "0000001000",
-                       4 WHEN "0000010000", 5 WHEN "0000100000",
-                       6 WHEN "0001000000", 7 WHEN "0010000000",
-                       8 WHEN "0100000000", 9 WHEN "1000000000",
+        current_led <= 0 WHEN "0000000001", 
+                       1 WHEN "0000000010",
+                       2 WHEN "0000000100", 
+                       3 WHEN "0000001000",
+                       4 WHEN "0000010000", 
+                       5 WHEN "0000100000",
+                       6 WHEN "0001000000", 
+                       7 WHEN "0010000000",
+                       8 WHEN "0100000000", 
+                       9 WHEN "1000000000",
                       -1 WHEN OTHERS ;
 
     stimulus : PROCESS
@@ -96,8 +116,12 @@ BEGIN
         VARIABLE first_digit, previous_digit : INTEGER ;
         VARIABLE previous_leds, saved_leds : STD_LOGIC_VECTOR(9 DOWNTO 0) ;
         VARIABLE step_start, delta_t : TIME ;
+
     BEGIN
-        -- Test 1: Hard reset and release
+
+-- test 1: hard reset
+    -- reset is pressed for 5 clock cycles
+    -- and then released. screen = "SP=---"
         key <= "0111" ;
         FOR clock_cycle IN 1 TO 5 LOOP
             WAIT UNTIL clk = '1' ;
@@ -119,7 +143,11 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 2: Reject one invalid speed, then accept easy
+-- test 2: invalid speed inputs
+    -- speed is invalid, once confirm is pressed, screen = "SP=Err"
+    -- speed is valid, when confirm is pressed, screen = "SP=EAS"
+            -- then TARGETDISP state, screen = "tArg="
+            -- then P1READY state, screen = "P1PLAY"
         sw(2 DOWNTO 0) <= "011" ;
         FOR clock_cycle IN 1 TO DB + 6 LOOP
             WAIT UNTIL clk = '1' ;
@@ -187,7 +215,11 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 3: Start P1, check LED order and locked speed
+-- test 3: player turn
+    -- P1READY -> P1PLAY when confirm = '0'
+    -- 3a: checks mod-10 counter and its 0-9 digit wraparound 
+    -- 3b: speed remains latched
+        -- checks that intervals remain "easy" speed intervals and not hard
         key(0) <= '0' ;
         FOR clock_cycle IN 1 TO DB + 4 LOOP
             WAIT UNTIL clk = '1' ;
@@ -205,6 +237,7 @@ BEGIN
         END IF ;
         first_digit := current_led ;
         key(0) <= '1' ;
+    -- speed is changed to hard mid-game
         sw(2 DOWNTO 0) <= "100" ;
         FOR j IN 1 TO 2 LOOP
             previous_leds := leds ;
@@ -233,7 +266,8 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 4: Soft reset during P1 run, then restart
+-- test 4: mid-turn soft reset functionality
+   -- P1PLAY -> P1READY when KEY(2) = '0' 
         key(2) <= '0' ;
         FOR clock_cycle IN 1 TO DB + 10 LOOP
             WAIT UNTIL clk = '1' ;
@@ -287,7 +321,10 @@ BEGIN
         END IF ;
         key(0) <= '1' ;
 
-        -- Test 5: P1 captures digit 3; keep Stop held
+-- test 5: P1 capture
+    -- if led is 3, then when P1 presses stop, their capture should be 3
+    -- screen should say "P1got3"
+    -- then P1RESULT -> P2READY
         FOR j IN 1 TO 10 LOOP
             previous_leds := leds ;
             previous_digit := current_led ;
@@ -342,7 +379,13 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 6: Held Stop must not stop P2; bouncing Stop captures 4
+-- test 6: stop button functionality
+    -- 6a: held stop
+        -- P2's turn while P1 holds stop
+        -- P2PLAY sequence should still run even when stop =  '1'
+    -- 6b: button bounce
+        -- "cleans" input so that P2capture = '4'
+        -- screen = "P2got4"
         key(0) <= '0' ;
         FOR clock_cycle IN 1 TO DB + 4 LOOP
             WAIT UNTIL clk = '1' ;
@@ -440,7 +483,9 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 7: Hard reset with other buttons active
+-- test 7: priority: hard reset > soft reset > stop
+    -- key = "0001" so reset, clear, and stop pressed at same time, then key = "1111", so buttons are released
+    -- reset has priority, so screen should = "SP=---"
         key <= "0001" ;
         FOR clock_cycle IN 1 TO 8 LOOP
             WAIT UNTIL clk = '1' ;
@@ -470,4 +515,5 @@ BEGIN
         finished <= TRUE ;
         WAIT ;
     END PROCESS ;
+            
 END test ;
