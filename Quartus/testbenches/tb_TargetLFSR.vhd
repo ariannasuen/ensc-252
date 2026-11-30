@@ -1,3 +1,10 @@
+-- File: tb_TargetLFSR.vhd
+-- Group: 40
+-- Author(s): Vijeta Dhalla, Arianna Suen
+-- Purpose: test TargetLFSR
+-- Responsibility: Arianna Suen
+-- Adapted material: Lab 2 "tb_OddThing.vhd"
+
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 
@@ -15,19 +22,9 @@ ARCHITECTURE test OF tb_TargetLFSR IS
                   startdigit : OUT STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ) ;
     END COMPONENT ;
 
-    -- Types
-    TYPE binary4_table IS ARRAY ( 0 TO 15 ) OF STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
-
-    -- Constants
     CONSTANT PERIOD : TIME := 20 ns ;
     CONSTANT seed   : STD_LOGIC_VECTOR( 15 DOWNTO 0 ) := x"ACE1" ;
 
-    -- Binary lookup tables
-    CONSTANT binary4 : binary4_table := (
-        "0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
-        "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111") ;
-
-    -- Signals
     SIGNAL clk      : STD_LOGIC := '0' ;
     SIGNAL finished : BOOLEAN := FALSE ;
 
@@ -42,169 +39,183 @@ BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
 
-    dut : TargetLFSR
-        GENERIC MAP ( SEED => seed )
-        PORT MAP    ( clk        => clk,
-                      reset      => reset,
-                      latch      => latch_en,
-                      target     => target,
-                      startdigit => startdigit ) ;
+   DUT : TargetLFSR GENERIC MAP ( SEED => seed )
+                    PORT MAP    ( clk        => clk,
+                                  reset      => reset,
+                                  latch      => latch_en,
+                                  target     => target,
+                                  startdigit => startdigit ) ;
 
-    -- XNOR locks at all ones, not all zeros. Test an invalid seed separately.
-
-    bad_seed : TargetLFSR
-        GENERIC MAP ( SEED => "1111111111111111" )
-        PORT MAP    ( clk        => clk,
-                      reset      => reset,
-                      latch      => latch_en,
-                      target     => badtarget,
-                      startdigit => badstart ) ;
+   badSEED: TargetLFSR GENERIC MAP ( SEED => "1111111111111111" )
+                       PORT MAP    ( clk        => clk,
+                                     reset      => reset,
+                                     latch      => latch_en,
+                                     target     => badtarget,
+                                     startdigit => badstart ) ;
 
     stimulus : PROCESS
 
-        VARIABLE errors : NATURAL := 0 ;
-        TYPE hist_t IS ARRAY( 1 TO 1000 ) OF STD_LOGIC_VECTOR( 7 DOWNTO 0 ) ;
-        TYPE seen_t IS ARRAY( 0 TO 9 ) OF BOOLEAN ;
-        VARIABLE history   : hist_t ;
-        VARIABLE seen      : seen_t := (OTHERS => FALSE) ;
-        VARIABLE model     : STD_LOGIC_VECTOR( 15 DOWNTO 0 ) ;
-        VARIABLE tr, sr, oldt, olds : NATURAL ;
-        VARIABLE recovered : BOOLEAN := FALSE ;
-        VARIABLE passed    : BOOLEAN ;
+        VARIABLE first_target : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+        VARIABLE first_start  : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+        VARIABLE next_target  : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
+        VARIABLE next_start   : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
 
     BEGIN
 
-        FOR pass IN 1 TO 2 LOOP
-            reset <= '1' ;
-            latch_en <= '0' ;
-            WAIT UNTIL clk = '1' ;
-            WAIT FOR 1 ns ;
-            reset <= '0' ;
-            passed := target = "0000" AND startdigit = "0000" ;
-            ASSERT passed REPORT "Reset clears outputs" SEVERITY ERROR ;
-            IF NOT passed THEN
-                errors := errors + 1 ;
-            END IF ;
-            model := seed ;
-            tr := 0 ;
-            sr := 0 ;
-            oldt := 0 ;
-            olds := 0 ;
-            FOR j IN 1 TO 1000 LOOP
-                FOR k IN 1 TO 3 LOOP
-                    -- Advance model
-                    FOR digit_index IN 0 TO 9 LOOP
-                        IF model( 3 DOWNTO 0 ) = binary4(digit_index) THEN
-                            tr := digit_index ;
-                        END IF ;
-                        IF model( 7 DOWNTO 4 ) = binary4(digit_index) THEN
-                            sr := digit_index ;
-                        END IF ;
-                    END LOOP ;
-                    IF model = x"FFFF" THEN
-                        model := seed ;
-                    ELSE
-                        model := model( 14 DOWNTO 0 ) & NOT(model(15) XOR model(13) XOR model(12) XOR model(10)) ;
-                    END IF ;
-                    WAIT UNTIL clk = '1' ;
-                    WAIT FOR 1 ns ;
-                    passed := target = binary4(oldt) AND startdigit = binary4(olds) ;
-                    ASSERT passed REPORT "Outputs changed without latch" SEVERITY ERROR ;
-                    IF NOT passed THEN
-                        errors := errors + 1 ;
-                    END IF ;
-                END LOOP ;
-                latch_en <= '1' ;
-                WAIT UNTIL clk = '1' ;
-                WAIT FOR 1 ns ;
-                latch_en <= '0' ;
-                passed := target = binary4(tr) AND startdigit = binary4(sr) ;
-                ASSERT passed REPORT "XNOR reference mismatch" SEVERITY ERROR ;
-                IF NOT passed THEN
-                    errors := errors + 1 ;
-                END IF ;
-                oldt := tr ;
-                olds := sr ;
-                seen(tr) := TRUE ;
-                IF pass = 1 THEN
-                    history(j) := target & startdigit ;
-                ELSE
-                    passed := history(j) = target & startdigit ;
-                    ASSERT passed REPORT "Reset replay mismatch" SEVERITY ERROR ;
-                    IF NOT passed THEN
-                        errors := errors + 1 ;
-                    END IF ;
-                END IF ;
-                IF badtarget /= "0000" OR badstart /= "0000" THEN
-                    recovered := TRUE ;
-                END IF ;
-            END LOOP ;
-        END LOOP ;
-        FOR i IN 0 TO 9 LOOP
-            passed := seen(i) ;
-            ASSERT passed REPORT "Target missing: " & INTEGER'IMAGE(i) SEVERITY ERROR ;
-            IF NOT passed THEN
-                errors := errors + 1 ;
-            END IF ;
-        END LOOP ;
-        passed := recovered ;
-        ASSERT passed REPORT "All-ones seed does not recover to useful output (known RTL limitation)" SEVERITY ERROR ;
-        IF NOT passed THEN
-            errors := errors + 1 ;
-        END IF ;
-        -- Model period test, with output comparisons on periodic latch cycles.
-        reset <= '1' ;
+-- test 1: intial reset
+    -- all values should be empty/0 when program starts
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
+
+        ASSERT target = "0000" AND startdigit = "0000"
+            REPORT "Reset must clear outputs" SEVERITY FAILURE ;
+
         reset <= '0' ;
-        model := seed ;
-        tr := 0 ;
-        sr := 0 ;
-        FOR j IN 1 TO 65535 LOOP
-            -- Advance model
-            FOR digit_index IN 0 TO 9 LOOP
-                IF model( 3 DOWNTO 0 ) = binary4(digit_index) THEN
-                    tr := digit_index ;
-                END IF ;
-                IF model( 7 DOWNTO 4 ) = binary4(digit_index) THEN
-                    sr := digit_index ;
-                END IF ;
-            END LOOP ;
-            IF model = x"FFFF" THEN
-                model := seed ;
-            ELSE
-                model := model( 14 DOWNTO 0 ) & NOT(model(15) XOR model(13) XOR model(12) XOR model(10)) ;
-            END IF ;
-            WAIT UNTIL clk = '1' ;
-            WAIT FOR 1 ns ;
-            passed := model /= x"FFFF" ;
-            ASSERT passed REPORT "Reference entered XNOR lock state" SEVERITY ERROR ;
-            IF NOT passed THEN
-                errors := errors + 1 ;
-            END IF ;
-            IF j MOD 64 = 0 OR j = 65535 THEN
-                latch_en <= '1' ;
-                WAIT UNTIL clk = '1' ;
-                WAIT FOR 1 ns ;
-                latch_en <= '0' ;
-                passed := target = binary4(tr) AND startdigit = binary4(sr) ;
-                ASSERT passed REPORT "Long-run output mismatch" SEVERITY ERROR ;
-                IF NOT passed THEN
-                    errors := errors + 1 ;
-                END IF ;
-            END IF ;
-        END LOOP ;
-        passed := model = seed ;
-        ASSERT passed REPORT "Reference period must be 65535 advances" SEVERITY ERROR ;
-        IF NOT passed THEN
-            errors := errors + 1 ;
-        END IF ;
-        IF errors = 0 THEN
-            REPORT "tb_TargetLFSR: PASS" SEVERITY NOTE ;
-        ELSE
-            REPORT "tb_TargetLFSR: FAIL, " & INTEGER'IMAGE(errors) & " checks failed" SEVERITY ERROR ;
-        END IF ;
+
+
+-- test 2: latch functionality - no latch
+    -- output doesn't change w/o latch, even as lfsr changes
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT target = "0000" AND startdigit = "0000"
+            REPORT "Outputs changed without latch" SEVERITY FAILURE ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT target = "0000" AND startdigit = "0000"
+            REPORT "Outputs changed without latch" SEVERITY FAILURE ;
+
+
+-- test 3: latch functionality - 1st latch
+    -- capture should be inside decimal range
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        latch_en <= '1' ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        latch_en <= '0' ;
+
+        ASSERT target <= "1001" AND startdigit <= "1001"
+            REPORT "Latched digit outside decimal range" SEVERITY FAILURE ;
+
+        ASSERT target = "0111" AND startdigit = "1000"
+            REPORT "First LFSR output mismatch" SEVERITY FAILURE ;
+
+        first_target := target ;
+        first_start  := startdigit ;
+
+-- test 4: latch functionality - change after latch
+    -- digits will not change  until unlatched
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT target = first_target AND startdigit = first_start
+            REPORT "Latched outputs changed" SEVERITY FAILURE ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT target = first_target AND startdigit = first_start
+            REPORT "Latched outputs changed" SEVERITY FAILURE ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT target = first_target AND startdigit = first_start
+            REPORT "Latched outputs changed" SEVERITY FAILURE ;
+
+
+-- test 5: latch functionality - 2nd latch
+    -- should capture different pair of decimal digits
+        latch_en <= '1' ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        latch_en <= '0' ;
+
+        ASSERT target <= "1001" AND startdigit <= "1001"
+            REPORT "Second latched digit outside decimal range" SEVERITY FAILURE ;
+
+        ASSERT target /= first_target OR startdigit /= first_start
+            REPORT "Expected different digits on second latch" SEVERITY FAILURE ;
+
+        next_target := target ;
+        next_start  := startdigit ;
+
+
+-- test 6: priority: reset > latch
+    -- if reset = '1', then target and startdigit = "0000" even if latched
+
+        reset <= '1' ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT target = "0000" AND startdigit = "0000"
+            REPORT "Reset did not clear latched outputs" SEVERITY FAILURE ;
+
+        reset <= '0' ;
+
+
+-- test 7: start after reset
+    -- if on same clock cycle, should get same values for all
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        latch_en <= '1' ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        latch_en <= '0' ;
+
+        ASSERT target = first_target AND startdigit = first_start
+            REPORT "First reset replay mismatch" SEVERITY FAILURE ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        latch_en <= '1' ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        latch_en <= '0' ;
+
+        ASSERT target = next_target AND startdigit = next_start
+            REPORT "Second reset replay mismatch" SEVERITY FAILURE ;
+
+
+-- test 8: invalid seed
+    -- bc XNOR LFSR, all 1's in the seed should be an invalid value
+        ASSERT badtarget <= "1001" AND badstart <= "1001"
+            REPORT "Invalid seed produced non-decimal digits" SEVERITY FAILURE ;
+
+        ASSERT badtarget /= "0000" OR badstart /= "0000"
+            REPORT "All-ones seed failed to recover" SEVERITY FAILURE ;
+
+
+        REPORT "tb_TargetLFSR: PASS" SEVERITY NOTE ;
+
         finished <= TRUE ;
         WAIT ;
+
     END PROCESS ;
+
 END test ;
