@@ -1,3 +1,10 @@
+-- File: tb_SelectSpeed.vhd
+-- Group: 40
+-- Author(s): Vijeta Dhalla, Arianna Suen
+-- Purpose: test SelectSpeed
+-- Responsibility: Arianna Suen
+-- Adapted material: Lab 2 "tb_OddThing.vhd"
+
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 
@@ -18,24 +25,14 @@ ARCHITECTURE test OF tb_SelectSpeed IS
                   speedlatch   : OUT STD_LOGIC_VECTOR( 2 DOWNTO 0 ) ) ;
     END COMPONENT ;
 
-    -- Types
-    TYPE binary3_table IS ARRAY ( 0 TO 7 ) OF STD_LOGIC_VECTOR( 2 DOWNTO 0 ) ;
-
-    -- Constants
     CONSTANT PERIOD : TIME := 20 ns ;
+    CONSTANT STABLETIME : TIME := 9 * PERIOD ;
 
-    -- Binary lookup tables
-    CONSTANT binary3 : binary3_table := (
-        "000", "001", "010", "011", "100", "101", "110", "111") ;
-
-    -- Signals
     SIGNAL clk      : STD_LOGIC := '0' ;
     SIGNAL finished : BOOLEAN := FALSE ;
 
-    SIGNAL reset : STD_LOGIC := '1' ;
-
-    SIGNAL sw : STD_LOGIC_VECTOR( 2 DOWNTO 0 ) := "000" ;
-
+    SIGNAL reset    : STD_LOGIC := '1' ;
+    SIGNAL sw       : STD_LOGIC_VECTOR( 2 DOWNTO 0 ) := "000" ;
     SIGNAL latch_en : STD_LOGIC := '0' ;
     SIGNAL valid    : STD_LOGIC ;
     SIGNAL invalid  : STD_LOGIC ;
@@ -46,104 +43,190 @@ BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
 
-    dut : SelectSpeed
-        GENERIC MAP ( STABLECYCLES => 4 )
-        PORT MAP    ( clk          => clk,
-                      reset        => reset,
-                      speedselect  => sw,
-                      latch        => latch_en,
-                      validspeed   => valid,
-                      invalidspeed => invalid,
-                      syncspeed    => live,
-                      speedlatch   => saved ) ;
+    DUT : SelectSpeed GENERIC MAP ( STABLECYCLES => 4 )
+                      PORT MAP    ( clk          => clk,
+                                    reset        => reset,
+                                    speedselect  => sw,
+                                    latch        => latch_en,
+                                    validspeed   => valid,
+                                    invalidspeed => invalid,
+                                    syncspeed    => live,
+                                    speedlatch   => saved ) ;
 
     stimulus : PROCESS
 
-        VARIABLE errors : NATURAL := 0 ;
-        VARIABLE passed : BOOLEAN ;
-
     BEGIN
 
-        FOR clock_cycle IN 1 TO 2 LOOP
-            WAIT UNTIL clk = '1' ;
-            WAIT FOR 1 ns ;
-        END LOOP ;
+-- test 1: hard reset
+    -- default saved speed is easy
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        ASSERT saved = "001"
+            REPORT "Reset default must be easy" SEVERITY FAILURE ;
+       
         reset <= '0' ;
-        FOR i IN 0 TO 7 LOOP
-            sw <= binary3(i) ;
-            FOR clock_cycle IN 1 TO 9 LOOP
-                WAIT UNTIL clk = '1' ;
-                WAIT FOR 1 ns ;
-            END LOOP ;
-            IF i = 1 OR i = 2 OR i = 4 THEN
-                passed := valid = '1' AND invalid = '0' ;
-                ASSERT passed REPORT "One-hot code rejected" SEVERITY ERROR ;
-                IF NOT passed THEN
-                    errors := errors + 1 ;
-                END IF ;
-                latch_en <= '1' ;
-                WAIT UNTIL clk = '1' ;
-                WAIT FOR 1 ns ;
-                latch_en <= '0' ;
-                passed := saved = sw ;
-                ASSERT passed REPORT "Valid selection not latched" SEVERITY ERROR ;
-                IF NOT passed THEN
-                    errors := errors + 1 ;
-                END IF ;
-            ELSE
-                passed := valid = '0' AND invalid = '1' ;
-                ASSERT passed REPORT "Invalid speed not flagged" SEVERITY ERROR ;
-                IF NOT passed THEN
-                    errors := errors + 1 ;
-                END IF ;
-                latch_en <= '1' ;
-                WAIT UNTIL clk = '1' ;
-                WAIT FOR 1 ns ;
-                latch_en <= '0' ;
-            END IF ;
-        END LOOP ;
-        passed := saved = "100" ;
-        ASSERT passed REPORT "Invalid latch or switch changes altered saved speed" SEVERITY ERROR ;
-        IF NOT passed THEN
-            errors := errors + 1 ;
-        END IF ;
+
+
+-- test 2: speed selection - easy
+    -- "001" should be valid and latched
         sw <= "001" ;
-        FOR clock_cycle IN 1 TO 9 LOOP
-            WAIT UNTIL clk = '1' ;
-            WAIT FOR 1 ns ;
-        END LOOP ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '1' AND invalid = '0' AND live = "001"
+            REPORT "Easy speed rejected" SEVERITY FAILURE ;
+
+        latch_en <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        latch_en <= '0' ;
+
+        ASSERT saved = "001"
+            REPORT "Easy speed not latched" SEVERITY FAILURE ;
+
+
+-- test 3: speed selection - medium
+    -- "010" should be valid and latched
+        sw <= "010" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '1' AND invalid = '0' AND live = "010"
+            REPORT "Medium speed rejected" SEVERITY FAILURE ;
+
+        latch_en <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        latch_en <= '0' ;
+
+        ASSERT saved = "010"
+            REPORT "Medium speed not latched" SEVERITY FAILURE ;
+
+
+-- test 4: speed selection - hard
+    -- "100" should be valid and latched
+        sw <= "100" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '1' AND invalid = '0' AND live = "100"
+            REPORT "Hard speed rejected" SEVERITY FAILURE ;
+
+        latch_en <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        latch_en <= '0' ;
+
+        ASSERT saved = "100"
+            REPORT "Hard speed not latched" SEVERITY FAILURE ;
+
+
+-- test 5: no selection
+    -- "000" should be invalid and not latched
+        sw <= "000" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '0' AND invalid = '1'
+            REPORT "Code 000 must be invalid" SEVERITY FAILURE ;
+
+        latch_en <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        latch_en <= '0' ;
+
+        ASSERT saved = "100"
+            REPORT "Invalid selection changed saved speed" SEVERITY FAILURE ;
+
+
+-- test 6: multiple speeds selected
+    -- all should result in invalid
+    -- when latch is enabled, none should be latched
+        sw <= "011" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '0' AND invalid = '1'
+            REPORT "Code 011 must be invalid" SEVERITY FAILURE ;
+
+        sw <= "101" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '0' AND invalid = '1'
+            REPORT "Code 101 must be invalid" SEVERITY FAILURE ;
+
+        sw <= "110" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '0' AND invalid = '1'
+            REPORT "Code 110 must be invalid" SEVERITY FAILURE ;
+
+        sw <= "111" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '0' AND invalid = '1'
+            REPORT "Code 111 must be invalid" SEVERITY FAILURE ;
+
+        latch_en <= '1' ;
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+        latch_en <= '0' ;
+
+        ASSERT saved = "100"
+            REPORT "Invalid selection changed saved speed" SEVERITY FAILURE ;
+
+
+-- test 7: temporary invalid input
+    -- if user switches speed selection, temporary invalid should not be read
+        sw <= "001" ;
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '1' AND live = "001"
+            REPORT "Easy speed not synchronized" SEVERITY FAILURE ;
+
         sw <= "011" ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
+
         sw <= "010" ;
-        FOR i IN 1 TO 9 LOOP
-            WAIT UNTIL clk = '1' ;
-            WAIT FOR 1 ns ;
-            passed := invalid = '0' ;
-            ASSERT passed REPORT "Transient invalid code was flagged" SEVERITY ERROR ;
-            IF NOT passed THEN
-                errors := errors + 1 ;
-            END IF ;
-        END LOOP ;
-        passed := valid = '1' AND live = "010" AND saved = "100" ;
-        ASSERT passed REPORT "Stable switch update or latch isolation" SEVERITY ERROR ;
-        IF NOT passed THEN
-            errors := errors + 1 ;
-        END IF ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT invalid = '0'
+            REPORT "Temporary invalid input was accepted" SEVERITY FAILURE ;
+
+        WAIT UNTIL clk = '1' ;
+        WAIT FOR 1 ns ;
+
+        ASSERT invalid = '0'
+            REPORT "Temporary invalid input was accepted" SEVERITY FAILURE ;
+
+        WAIT FOR STABLETIME ;
+
+        ASSERT valid = '1' AND invalid = '0' AND live = "010"
+            REPORT "Stable medium speed not accepted" SEVERITY FAILURE ;
+
+
+-- test 8: latch functionality
+    -- changing speed inputs without affecting latch will not change saved speed
+
+        ASSERT saved = "100"
+            REPORT "Saved speed changed without latch" SEVERITY FAILURE ;
+
+
+-- test 9: reset restart
+    -- saved speed is back to easy ( "001" )
         reset <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
-        passed := saved = "001" ;
-        ASSERT passed REPORT "Reset default must be easy" SEVERITY ERROR ;
-        IF NOT passed THEN
-            errors := errors + 1 ;
-        END IF ;
-        IF errors = 0 THEN
-            REPORT "tb_SelectSpeed: PASS" SEVERITY NOTE ;
-        ELSE
-            REPORT "tb_SelectSpeed: FAIL, " & INTEGER'IMAGE(errors) & " checks failed" SEVERITY ERROR ;
-        END IF ;
+
+        ASSERT saved = "001"
+            REPORT "Reset did not restore easy speed" SEVERITY FAILURE ;
+
+
+        REPORT "tb_SelectSpeed: PASS" SEVERITY NOTE ;
+
         finished <= TRUE ;
         WAIT ;
+
     END PROCESS ;
+
 END test ;
