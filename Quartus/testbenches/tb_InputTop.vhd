@@ -3,7 +3,7 @@
 -- Author(s): Vijeta Dhalla, Arianna Suen
 -- Purpose: test tb_InputTop
 -- Responsibility: Arianna Suen
--- Adapted material: Lab 2 "tb_HoldDisplay.vhd"
+-- Adapted material: Lab 2 "tb_OddThing.vhd"
 
 
 LIBRARY ieee;
