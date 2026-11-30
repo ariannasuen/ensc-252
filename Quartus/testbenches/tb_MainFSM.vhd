@@ -32,7 +32,7 @@ ARCHITECTURE test OF tb_MainFSM IS
                   P2stop       : OUT STD_LOGIC ;
                   P1clear      : OUT STD_LOGIC ;
                   P2clear      : OUT STD_LOGIC ;
-                  compare      : OUT STD_LOGIC ;
+                  comparee     : OUT STD_LOGIC ;
                   statecode    : OUT STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
                   activeplayer : OUT STD_LOGIC ) ;
     END COMPONENT ;
