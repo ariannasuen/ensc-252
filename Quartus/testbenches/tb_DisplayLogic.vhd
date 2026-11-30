@@ -72,7 +72,7 @@ ARCHITECTURE test OF tb_DisplayLogic IS
     SIGNAL v1      : STD_LOGIC := '0' ;
     SIGNAL v2      : STD_LOGIC := '0' ;
     SIGNAL invalid : STD_LOGIC := '0' ;
-    SIGNAL reject  : STD_LOGIC := '0' ;
+    SIGNAL rejectsig : STD_LOGIC := '0' ;
     SIGNAL speed   : STD_LOGIC_VECTOR( 2 DOWNTO 0 ) := "001" ;
     SIGNAL target  : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
     SIGNAL p1      : STD_LOGIC_VECTOR( 3 DOWNTO 0 ) := "0000" ;
@@ -115,7 +115,7 @@ BEGIN
                       P1score      => score1,
                       P2score      => score2,
                       invalidspeed => invalid,
-                      speedreject  => reject,
+                      speedreject  => rejectsig,
                       disp0        => h0,
                       disp1        => h1,
                       disp2        => h2,
@@ -148,19 +148,19 @@ BEGIN
                     reset <= '0' ;
                     code <= "0000" ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(23) & glyph(23) & glyph(23) ;
-                WHEN 2 | 3 =>
-                    -- Reject and persistent error
-                    invalid <= '1' ;
-                    IF screen = 2 THEN
-                        reject <= '1' ;
-                    ELSE
-                        reject <= '0' ;
-                    END IF ;
-                    expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(18) & glyph(18) ;
+               WHEN 2 | 3 =>
+						 -- Reject and persistent error
+						 invalid <= '1' ;
+						 IF screen = 2 THEN
+							  rejectsig <= '1' ;
+						 ELSE
+							  rejectsig <= '0' ;
+						 END IF ;
+						 expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(18) & glyph(18) ;
                 WHEN 4 =>
                     -- Error clears
                     invalid <= '0' ;
-                    reject <= '0' ;
+                    rejectsig <= '0' ;
                     expected_hex := glyph(19) & glyph(17) & glyph(24) & glyph(23) & glyph(23) & glyph(23) ;
                 WHEN 5 =>
                     -- Easy

@@ -48,7 +48,7 @@ ARCHITECTURE test OF tb_MainFSM IS
     SIGNAL confirm    : STD_LOGIC := '0' ;
     SIGNAL valid      : STD_LOGIC := '0' ;
     SIGNAL holdend    : STD_LOGIC := '0' ;
-    SIGNAL reject     : STD_LOGIC ;
+    SIGNAL rejectsig     : STD_LOGIC ;
     SIGNAL holdenable : STD_LOGIC ;
     SIGNAL holdclear  : STD_LOGIC ;
     SIGNAL latch_en   : STD_LOGIC ;
@@ -73,7 +73,7 @@ BEGIN
                       stop         => stop,
                       confirm      => confirm,
                       validspeed   => valid,
-                      invalidspeed => reject,
+                      invalidspeed => rejectsig,
                       holdend      => holdend,
                       holdenable   => holdenable,
                       holdclear    => holdclear,
@@ -104,7 +104,7 @@ BEGIN
         valid <= '0' ;
         confirm <= '1' ;
         WAIT FOR 1 ns ;
-        passed := reject = '1' AND latch_en = '0' ;
+        passed := rejectsig = '1' AND latch_en = '0' ;
         ASSERT passed REPORT "Invalid speed must be rejected" SEVERITY ERROR ;
         IF NOT passed THEN
             errors := errors + 1 ;
@@ -113,7 +113,7 @@ BEGIN
         WAIT FOR 1 ns ;
         confirm <= '0' ;
         WAIT FOR 1 ns ;
-        passed := code = "0000" AND reject = '0' ;
+        passed := code = "0000" AND rejectsig = '0' ;
         ASSERT passed REPORT "Invalid confirm changed state or repeated" SEVERITY ERROR ;
         IF NOT passed THEN
             errors := errors + 1 ;

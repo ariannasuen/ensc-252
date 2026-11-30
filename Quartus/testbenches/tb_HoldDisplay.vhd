@@ -12,8 +12,7 @@ ARCHITECTURE test OF tb_HoldDisplay IS
                   reset   : IN  STD_LOGIC ;
                   clear   : IN  STD_LOGIC ;
                   enable  : IN  STD_LOGIC ;
-                  holdend : OUT STD_LOGIC := '0'
-                ) ;
+                  holdend : OUT STD_LOGIC ) ;
     END COMPONENT ;
 
     -- Constants

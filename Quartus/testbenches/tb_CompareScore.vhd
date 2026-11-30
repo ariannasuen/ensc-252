@@ -123,19 +123,19 @@ BEGIN
                 errors := errors + 1 ;
             END IF ;
             IF expected_error1 < expected_error2 THEN
-                passed := (w1 & w2 & tie) = "100" ;
+                passed := w1 = '1' AND w2 = '0' AND tie = '0' ;
                 ASSERT passed REPORT "P1 win flags" SEVERITY ERROR ;
                 IF NOT passed THEN
                     errors := errors + 1 ;
                 END IF ;
             ELSIF expected_error2 < expected_error1 THEN
-                passed := (w1 & w2 & tie) = "010" ;
+                passed := w1 = '0' AND w2 = '1' AND tie = '0' ;
                 ASSERT passed REPORT "P2 win flags" SEVERITY ERROR ;
                 IF NOT passed THEN
                     errors := errors + 1 ;
                 END IF ;
             ELSE
-                passed := (w1 & w2 & tie) = "001" ;
+                passed := w1 = '0' AND w2 = '0' AND tie = '1' ;
                 ASSERT passed REPORT "Tie flags" SEVERITY ERROR ;
                 IF NOT passed THEN
                     errors := errors + 1 ;
@@ -167,19 +167,19 @@ BEGIN
                         errors := errors + 1 ;
                     END IF ;
                     IF expected_error1 < expected_error2 THEN
-                        passed := (w1 & w2 & tie) = "100" ;
+                        passed := w1 = '1' AND w2 = '0' AND tie = '0' ;
                         ASSERT passed REPORT "P1 win flags" SEVERITY ERROR ;
                         IF NOT passed THEN
                             errors := errors + 1 ;
                         END IF ;
                     ELSIF expected_error2 < expected_error1 THEN
-                        passed := (w1 & w2 & tie) = "010" ;
+                        passed := w1 = '0' AND w2 = '1' AND tie = '0' ;
                         ASSERT passed REPORT "P2 win flags" SEVERITY ERROR ;
                         IF NOT passed THEN
                             errors := errors + 1 ;
                         END IF ;
                     ELSE
-                        passed := (w1 & w2 & tie) = "001" ;
+                        passed := w1 = '0' AND w2 = '0' AND tie = '1' ;
                         ASSERT passed REPORT "Tie flags" SEVERITY ERROR ;
                         IF NOT passed THEN
                             errors := errors + 1 ;
@@ -191,7 +191,8 @@ BEGIN
         en <= '0' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
-        passed := s1 = "0000" AND s2 = "0000" AND (w1 & w2 & tie) = "000" ;
+        passed := s1 = "0000" AND s2 = "0000" AND
+                  w1 = '0' AND w2 = '0' AND tie = '0' ;
         ASSERT passed REPORT "Disabled outputs" SEVERITY ERROR ;
         IF NOT passed THEN
             errors := errors + 1 ;
@@ -200,7 +201,8 @@ BEGIN
         reset <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
-        passed := (w1 & w2 & tie) = "000" AND s1 = "0000" AND s2 = "0000" ;
+        passed := w1 = '0' AND w2 = '0' AND tie = '0' AND
+                  s1 = "0000" AND s2 = "0000" ;
         ASSERT passed REPORT "Reset outputs" SEVERITY ERROR ;
         IF NOT passed THEN
             errors := errors + 1 ;
