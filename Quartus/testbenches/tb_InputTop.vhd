@@ -1,4 +1,4 @@
--- File: tb_InputTop
+-- File: tb_InputTop.vhd
 -- Group: 40
 -- Author(s): Vijeta Dhalla, Arianna Suen
 -- Purpose: test tb_InputTop
