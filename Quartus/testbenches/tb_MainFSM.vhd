@@ -92,7 +92,7 @@ BEGIN
                       P2stop       => p2stop,
                       P1clear      => p1clear,
                       P2clear      => p2clear,
-                      compare      => cmp,
+                      comparee      => cmp,
                       statecode    => code,
                       activeplayer => player ) ;
 
