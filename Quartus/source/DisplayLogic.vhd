@@ -5,11 +5,6 @@
 -- Responsibility: Vijeta Dhalla
 -- Adapted material: none
 
--- to be added:
-	-- validity check for P1 and P2
-	-- validity check for speed ( when KEY(0) is pressed )
-	-- reset
-
 LIBRARY ieee ;
 USE ieee.std_logic_1164.all ;
 USE ieee.numeric_std.all ;
@@ -49,7 +44,7 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 				 Y : OUT std_logic_vector ( 6 downto 0 ) ) ; 
 	END COMPONENT ;
 	
-	-- to tell HEX displays what to output
+-- to tell HEX displays what to output
 	SIGNAL code0 : STD_LOGIC_VECTOR ( 4 downto 0 ) ;
 	SIGNAL code1 : STD_LOGIC_VECTOR ( 4 downto 0 ) ;
 	SIGNAL code2 : STD_LOGIC_VECTOR ( 4 downto 0 ) ;
@@ -57,7 +52,7 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 	SIGNAL code4 : STD_LOGIC_VECTOR ( 4 downto 0 ) ;
 	SIGNAL code5 : STD_LOGIC_VECTOR ( 4 downto 0 ) ;
 	
-	-- determines HEX outputs based on FSM states
+-- determines HEX outputs based on FSM states
 	SIGNAL startdisp   : STD_LOGIC ; -- for SPEEDSELECT
 	SIGNAL speeddisp   : STD_LOGIC ; -- for SPEEDDISP
 	SIGNAL targetdisp  : STD_LOGIC ; -- for TARGETDISP
@@ -136,7 +131,6 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 						playdisp    <= '0' ;
 						resultdisp  <= '0' ;
 						comparedisp <= '0' ;
-			-- needed?
 					WHEN "0110" =>
 						startdisp   <= '0' ;
 						speeddisp   <= '0' ;
@@ -161,7 +155,6 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 						playdisp    <= '0' ;
 						resultdisp  <= '0' ;
 						comparedisp <= '0' ;
-			-- needed??
 					WHEN "0100" =>
 						startdisp   <= '0' ;
 						speeddisp   <= '0' ;
@@ -198,6 +191,7 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 				END CASE ;
 				
 			ELSE
+				-- initializes displays to be  off when invalid state
 					   startdisp   <= '0' ;
 					   speeddisp   <= '0' ;
 					   targetdisp  <= '0' ;
@@ -214,6 +208,7 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 		 IF rising_edge( clk ) THEN
 
 			IF ( reset = '1' ) THEN
+		-- sets output to "------" when reset
             code5 <= "11011" ; -- blank
             code4 <= "11011" ;
             code3 <= "11011" ;
@@ -288,7 +283,7 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 					code0 <= "10110" ; -- Y
 				END IF ;
 				
-			-- player resultlt
+			-- player result
 				IF ( resultdisp = '1' ) THEN
 					 code5 <= "10001" ; -- P
 
@@ -393,5 +388,4 @@ ARCHITECTURE Behavior OF DisplayLogic IS
 		END IF ;
 	END PROCESS ;
 	
-
 END Behavior ;
