@@ -1,3 +1,11 @@
+-- File: tb_ClockSpeed
+-- Group: 40
+-- Author(s): Vijeta Dhalla, Arianna Suen
+-- Purpose: test HoldDisplay
+-- Responsibility: Arianna Suen
+-- Adapted material: Lab 2 "tb_HoldDisplay.vhd"
+
+
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 
