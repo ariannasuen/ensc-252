@@ -1,3 +1,10 @@
+-- File: tb_ResetTop.vhd
+-- Group: 40
+-- Author(s): Vijeta Dhalla, Arianna Suen
+-- Purpose: test ReactionTimer functionality
+-- Responsibility: Arianna Suen
+-- Adapted material: Lab 2 "tb_OddThing.vhd"
+
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 
@@ -25,10 +32,8 @@ ARCHITECTURE test OF tb_ResetTop IS
                   HEX5     : OUT STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ) ;
     END COMPONENT ;
 
-    -- Types
     TYPE glyph_table IS ARRAY( 0 TO 31 ) OF STD_LOGIC_VECTOR( 6 DOWNTO 0 ) ;
 
-    -- Constants
     CONSTANT PERIOD   : TIME := 20 ns ;
     CONSTANT EASY_BIT : POSITIVE := 5 ;
     CONSTANT MED_BIT  : POSITIVE := 4 ;
@@ -37,7 +42,7 @@ ARCHITECTURE test OF tb_ResetTop IS
     CONSTANT HC       : POSITIVE := 24 ;
     CONSTANT LIMIT    : TIME := (HC + 12) * PERIOD + 2 ** (EASY_BIT + 1) * PERIOD * 12 ;
 
-    -- Binary lookup table
+-- individual HEX displays
     CONSTANT glyph : glyph_table := (
         "1000000", "1111001", "0100100", "0110000",
         "0011001", "0010010", "0000010", "1111000",
@@ -48,7 +53,7 @@ ARCHITECTURE test OF tb_ResetTop IS
         "0110111", "0100001", "0001001", "1111111",
         "1111111", "1111111", "1111111", "1111111") ;
 
-    -- Expected active-low HEX screens (HEX5 through HEX0)
+-- HEX "screen" displays
     CONSTANT SCREEN_BLANK    : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27) & glyph(27) ;
     CONSTANT SCREEN_PROMPT   : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(19) & glyph(17) & glyph(24) & glyph(23) & glyph(23) & glyph(23) ;
     CONSTANT SCREEN_EASY     : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) := glyph(19) & glyph(17) & glyph(24) & glyph(11) & glyph(10) & glyph(19) ;
@@ -62,7 +67,6 @@ ARCHITECTURE test OF tb_ResetTop IS
     CONSTANT P2_GOT : STD_LOGIC_VECTOR( 34 DOWNTO 0 ) := glyph(17) & glyph(2) & glyph(12) & glyph(16) & glyph(20) ;
     CONSTANT BUTTON_TIME : TIME := (DB + 4) * PERIOD ;
 
-    -- Signals
     SIGNAL clk      : STD_LOGIC := '0' ;
     SIGNAL finished : BOOLEAN := FALSE ;
 
@@ -85,26 +89,24 @@ BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
 
-    dut : ReactionTimer
-        GENERIC MAP ( EASYSPEED   => EASY_BIT,
-                      MEDIUMSPEED => MED_BIT,
-                      HARDSPEED   => HARD_BIT,
-                      DEBOUNCE    => DB,
-                      HOLDCYCLES  => HC,
-                      LFSRSEED    => "1010110011100001" )
-        PORT MAP    ( CLOCK_50 => clk,
-                      KEY      => key,
-                      SW       => sw,
-                      LEDR     => leds,
-                      HEX0     => h0,
-                      HEX1     => h1,
-                      HEX2     => h2,
-                      HEX3     => h3,
-                      HEX4     => h4,
-                      HEX5     => h5 ) ;
+    DUT : ReactionTimer GENERIC MAP ( EASYSPEED   => EASY_BIT,
+                                      MEDIUMSPEED => MED_BIT,
+                                      HARDSPEED   => HARD_BIT,
+                                      DEBOUNCE    => DB,
+                                      HOLDCYCLES  => HC,
+                                      LFSRSEED    => "1010110011100001" )
+                        PORT MAP    ( CLOCK_50 => clk,
+                                      KEY      => key,
+                                      SW       => sw,
+                                      LEDR     => leds,
+                                      HEX0     => h0,
+                                      HEX1     => h1,
+                                      HEX2     => h2,
+                                      HEX3     => h3,
+                                      HEX4     => h4,
+                                      HEX5     => h5 ) ;
 
     hexbus <= h5 & h4 & h3 & h2 & h1 & h0 ;
-    -- Decode visible HEX0 and LEDR without functions.
 
     WITH h0 SELECT
 
@@ -142,7 +144,9 @@ BEGIN
         VARIABLE final_screen : STD_LOGIC_VECTOR( 41 DOWNTO 0 ) ;
 
     BEGIN
-        -- Test 1: Hard reset at startup
+
+-- test 1: hard reset
+    -- KEY(3) is pressed, all LEDR should be off and HEX display should be blank
         key <= "0111" ;
         WAIT FOR BUTTON_TIME ;
         WAIT UNTIL clk = '1' ;
@@ -152,6 +156,7 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+    -- KEY(3) is released, HEX display should be on SPEEDSELECT
         key <= "1111" ;
         WAIT FOR BUTTON_TIME ;
         IF NOT (hexbus = SCREEN_PROMPT) THEN
@@ -165,7 +170,9 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 2: Soft reset is ignored during speed selection
+-- test 2: soft reset ignored
+    -- if KEY(2) is pressed before P1READY, it is ignored
+    -- screen should remain on SPEEDSELECT
         key(2) <= '0' ;
         WAIT FOR BUTTON_TIME ;
         key(2) <= '1' ;
@@ -178,7 +185,8 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 3: Hard reset during a running game
+-- test 3: hard reset mid-game
+    -- if KEY(3) is pressed in the middle of P1PLAY, everything is clered and screen should return to SPEEDSELECT
         key(0) <= '0' ;
         WAIT FOR BUTTON_TIME ;
         key(0) <= '1' ;
@@ -237,7 +245,9 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
 
-        -- Test 4: Player 1 soft reset during run and result
+-- test 4: soft reset during turn
+    
+    
         key(0) <= '0' ;
         WAIT FOR BUTTON_TIME ;
         key(0) <= '1' ;
@@ -284,7 +294,8 @@ BEGIN
         ASSERT passed REPORT "Player 1 counter advances before clear" SEVERITY ERROR ;
         IF NOT passed THEN
             errors := errors + 1 ;
-        END IF ;
+        END IF ; 
+    -- 4a: if KEY(2) pressed during P1PLAY state, should go back to P1READY state, and restart turn   
         key(2) <= '0' ;
         WAIT FOR BUTTON_TIME ;
         key(2) <= '1' ;
@@ -324,6 +335,7 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
         key(1) <= '1' ;
+    -- 4b: if KEY(2) pressed during P1RESULT state, should go back to P1READY state, and retart turn 
         key(2) <= '0' ;
         WAIT FOR BUTTON_TIME ;
         key(2) <= '1' ;
@@ -364,7 +376,8 @@ BEGIN
         END IF ;
         key(1) <= '1' ;
 
-        -- Test 5: Player 2 soft reset during run and result
+
+-- test 5: soft reset during P2's turn
         IF NOT (hexbus = SCREEN_P2_READY) THEN
             WAIT UNTIL hexbus = SCREEN_P2_READY FOR LIMIT ;
         END IF ;
@@ -398,6 +411,7 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+     -- 5a: if KEY(2) pressed during P2PLAY state, should go back to P2READY state, and restart turn     
         key(2) <= '0' ;
         WAIT FOR BUTTON_TIME ;
         key(2) <= '1' ;
@@ -437,6 +451,7 @@ BEGIN
             errors := errors + 1 ;
         END IF ;
         key(1) <= '1' ;
+     -- 5b: if KEY(2) pressed during P2RESULT state, should go back to P2READY state, and retart turn 
         key(2) <= '0' ;
         WAIT FOR BUTTON_TIME ;
         key(2) <= '1' ;
@@ -477,7 +492,8 @@ BEGIN
         END IF ;
         key(1) <= '1' ;
 
-        -- Test 6: Soft reset is ignored on final screen
+-- test 6: soft reset ignored after turns, during COMPARE
+    -- if KEY(2) is pressed, display remains on the final COMPARE screen
         IF NOT (hexbus = SCREEN_P1_WIN OR hexbus = SCREEN_P2_WIN OR hexbus = SCREEN_TIE) THEN
             WAIT UNTIL hexbus = SCREEN_P1_WIN OR hexbus = SCREEN_P2_WIN OR hexbus = SCREEN_TIE FOR LIMIT ;
         END IF ;
@@ -500,8 +516,10 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
-
-        -- Test 7: Hard reset from final screen
+            
+-- test 7: hard reset during COMPARE
+    -- if KEY(3) is pressed, display goes blank
+    -- when KEy(3) released, display goes back to SPEEDSELECT
         key <= "0111" ;
         WAIT FOR BUTTON_TIME ;
         WAIT UNTIL clk = '1' ;
@@ -532,4 +550,5 @@ BEGIN
         finished <= TRUE ;
         WAIT ;
     END PROCESS ;
+            
 END test ;
