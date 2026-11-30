@@ -46,7 +46,7 @@ ARCHITECTURE Behavior OF CompareScore IS
 		uP1capture <= unsigned( P1capture ) ;
 		uP2capture <= unsigned( P2capture ) ;
 
-		-- P1score calculations
+		-- P1score absolute value calculations
 			PROCESS ( utarget, uP1capture )
 			BEGIN
 				IF ( uP1capture >= utarget ) THEN
@@ -56,7 +56,7 @@ ARCHITECTURE Behavior OF CompareScore IS
 				END IF ;
 			END PROCESS ;
 			
-		-- P2score calculations
+		-- P2score absolute valuecalculations
 			PROCESS ( utarget, uP2capture )
 			BEGIN
 				IF ( uP2capture >= utarget ) THEN
@@ -82,8 +82,8 @@ ARCHITECTURE Behavior OF CompareScore IS
 				END IF;
 			END PROCESS;
 			
-
-		-- assigns calculated win conditions based on reset, enable
+	--priority: hardreset > enable
+		-- assigns calculated win conditions 
 			PROCESS ( clk )
 			BEGIN
 				IF rising_edge( clk ) THEN
