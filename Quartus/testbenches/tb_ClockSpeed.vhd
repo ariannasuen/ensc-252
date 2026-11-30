@@ -5,7 +5,6 @@
 -- Responsibility: Arianna Suen
 -- Adapted material: Lab 2 "OddThing_tb.vhd"
 
-
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 
@@ -26,10 +25,8 @@ ARCHITECTURE test OF tb_ClockSpeed IS
                   speed       : OUT STD_LOGIC ) ;
     END COMPONENT ;
 
-    -- Constants
     CONSTANT PERIOD : TIME := 20 ns ;
 
-    -- Signals
     SIGNAL clk      : STD_LOGIC := '0' ;
     SIGNAL finished : BOOLEAN := FALSE ;
 
@@ -43,19 +40,19 @@ ARCHITECTURE test OF tb_ClockSpeed IS
 BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
+ 
+ -- smaller generic values = faster times for simulation
+    DUT : ClockSpeed GENERIC MAP ( N      => 6,
+                                  easy   => 3,
+                                  medium => 2,
+                                  hard   => 1 )
+                    PORT MAP    ( clk         => clk,
+                                  reset       => reset,
+                                  enable      => run_en,
+                                  speedselect => sel,
+                                  speed       => raw_speed ) ;
 
-    dut : ClockSpeed
-        GENERIC MAP ( N      => 6,
-                      easy   => 3,
-                      medium => 2,
-                      hard   => 1 )
-        PORT MAP    ( clk         => clk,
-                      reset       => reset,
-                      enable      => run_en,
-                      speedselect => sel,
-                      speed       => raw_speed ) ;
-
-    -- Same edge detector as ReactionTimer; raw_speed is NOT a tick.
+ -- edge detection from top level
     PROCESS(clk) BEGIN
         IF clk'EVENT AND clk = '1' THEN
             IF reset = '1' OR run_en = '0' THEN
@@ -86,23 +83,29 @@ BEGIN
         reset <= '0' ;
         FOR speed_number IN 1 TO 4 LOOP
             CASE speed_number IS
+-- test 1: easy speed
                 WHEN 1 =>
                     test_code := "001" ;
                     test_interval := 16 ;
+-- test 2: medium speed
                 WHEN 2 =>
                     test_code := "010" ;
                     test_interval := 8 ;
+-- test 3: hard speed
                 WHEN 3 =>
                     test_code := "100" ;
                     test_interval := 4 ;
+-- test 4: invalid speed value
                 WHEN OTHERS =>
                     test_code := "111" ;
                     test_interval := 8 ;
             END CASE ;
-            -- Test speed
             test_speed_last := 0 ;
             test_speed_count := 0 ;
             test_speed_prev_tick := '0' ;
+
+-- test 5: count with enable = '0'
+    -- should result in no increase in prescaler or tick
             run_en <= '0' ;
             sel <= test_code ;
             FOR clock_cycle IN 1 TO 3 LOOP
@@ -114,6 +117,9 @@ BEGIN
             IF NOT passed THEN
                 errors := errors + 1 ;
             END IF ;
+
+-- test 6: consistent pulse width
+    -- makes sure every pulse lasts one clock cycle only
             run_en <= '1' ;
             FOR i IN 1 TO 3 * test_interval LOOP
                 WAIT UNTIL clk = '1' ;
@@ -123,6 +129,13 @@ BEGIN
                 IF NOT passed THEN
                     errors := errors + 1 ;
                 END IF ;
+
+-- test 7: makes sure first tick happens after one interval
+    -- should happen halfway through the period
+-- test 8: tick interval speed
+    -- each tick should happen consistently to keep speed
+-- test 9: missing ticks
+    -- makes sure that 2 ticks are generated within a speed's period
                 IF tick = '1' THEN
                     IF test_speed_count = 0 THEN
                         passed := i = test_interval ;
@@ -147,6 +160,9 @@ BEGIN
             IF NOT passed THEN
                 errors := errors + 1 ;
             END IF ;
+
+-- test 10: count disabled
+    -- prescaler and tick should = '0' for all difficulties
             run_en <= '0' ;
             FOR clock_cycle IN 1 TO 3 LOOP
                 WAIT UNTIL clk = '1' ;
@@ -158,6 +174,9 @@ BEGIN
                 errors := errors + 1 ;
             END IF ;
         END LOOP ;
+
+-- test 11: reset functionality
+    -- if reset ='1' at any point, should set prescaler and tick to '0'
         sel <= "001" ;
         run_en <= '1' ;
         FOR clock_cycle IN 1 TO 3 LOOP
@@ -172,13 +191,18 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+-- test 12: restarting clock after reset
+    -- entire test should function the same after a reset
+    -- using easy speed
         reset <= '0' ;
         run_en <= '0' ;
         FOR clock_cycle IN 1 TO 3 LOOP
             WAIT UNTIL clk = '1' ;
             WAIT FOR 1 ns ;
         END LOOP ;
-        -- Test speed
+
+    -- test 5b
         test_speed_last := 0 ;
         test_speed_count := 0 ;
         test_speed_prev_tick := '0' ;
@@ -193,6 +217,8 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 6b
         run_en <= '1' ;
         FOR i IN 1 TO 3 * 16 LOOP
             WAIT UNTIL clk = '1' ;
@@ -202,6 +228,10 @@ BEGIN
             IF NOT passed THEN
                 errors := errors + 1 ;
             END IF ;
+                
+    -- test 7b
+    -- test 8b
+    -- test 9b
             IF tick = '1' THEN
                 IF test_speed_count = 0 THEN
                     passed := i = 16 ;
@@ -226,6 +256,8 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+    -- test 10b
         run_en <= '0' ;
         FOR clock_cycle IN 1 TO 3 LOOP
             WAIT UNTIL clk = '1' ;
