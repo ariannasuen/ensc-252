@@ -1,4 +1,4 @@
--- File: tb_ClockSpeed
+-- File: tb_HoldDisplay.vhd
 -- Group: 40
 -- Author(s): Vijeta Dhalla, Arianna Suen
 -- Purpose: test HoldDisplay
