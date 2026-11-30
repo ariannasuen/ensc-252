@@ -5,7 +5,6 @@
 -- Responsibility: Arianna Suen
 -- Adapted material: Lab 2 "tb_OddThing.vhd"
 
-
 LIBRARY ieee;
 USE ieee.std_logic_1164.all;
 
@@ -25,18 +24,14 @@ ARCHITECTURE test OF tb_NumberCycle IS
                   digit      : OUT STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ) ;
     END COMPONENT ;
 
-    -- Types
     TYPE binary4_table IS ARRAY ( 0 TO 15 ) OF STD_LOGIC_VECTOR( 3 DOWNTO 0 ) ;
 
-    -- Constants
     CONSTANT PERIOD : TIME := 20 ns ;
 
-    -- Binary lookup tables
     CONSTANT binary4 : binary4_table := (
         "0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
         "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111") ;
 
-    -- Signals
     SIGNAL clk      : STD_LOGIC := '0' ;
     SIGNAL finished : BOOLEAN := FALSE ;
 
@@ -52,15 +47,14 @@ BEGIN
 
     clk <= NOT clk AFTER PERIOD / 2 WHEN NOT finished ELSE '0' ;
 
-    dut : NumberCycle
-        PORT MAP    ( clk        => clk,
-                      reset      => reset,
-                      load       => load,
-                      startdigit => startdigit,
-                      enable     => en,
-                      stoptick   => tick,
-                      stop       => stop,
-                      digit      => digit ) ;
+    DUT : NumberCycle PORT MAP  ( clk        => clk,
+                                  reset      => reset,
+                                  load       => load,
+                                  startdigit => startdigit,
+                                  enable     => en,
+                                  stoptick   => tick,
+                                  stop       => stop,
+                                  digit      => digit ) ;
 
     stimulus : PROCESS
 
@@ -72,6 +66,8 @@ BEGIN
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
         reset <= '0' ;
+
+-- test 1: load at every startdigit possibility
         FOR i IN 0 TO 9 LOOP
             startdigit <= binary4(i) ;
             load <= '1' ;
@@ -83,6 +79,9 @@ BEGIN
             IF NOT passed THEN
                 errors := errors + 1 ;
             END IF ;
+
+-- test 2: enable functinality
+    -- counter should = '0' when enable = '0'
             tick <= '1' ;
             FOR clock_cycle IN 1 TO 2 LOOP
                 WAIT UNTIL clk = '1' ;
@@ -94,12 +93,16 @@ BEGIN
                 errors := errors + 1 ;
             END IF ;
         END LOOP ;
+
+-- test 3: digit wraparound
+    -- when couunter = 9. counter = 0 on next increment
         startdigit <= "0000" ;
         load <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
         load <= '0' ;
         en <= '1' ;
+    -- check input after 21 clock cycles
         FOR i IN 1 TO 21 LOOP
             WAIT UNTIL clk = '1' ;
             WAIT FOR 1 ns ;
@@ -109,6 +112,9 @@ BEGIN
                 errors := errors + 1 ;
             END IF ;
         END LOOP ;
+
+-- test 4: priority: stop > tick
+    -- when stop = '1', counter doesn't increment even when tck = '1'
         stop <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
@@ -117,6 +123,9 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+-- test 5: priority: load > stop > tick
+    -- when load = '1', startdigit is loaded even if stop and tick = '1'
         load <= '1' ;
         startdigit <= "1001" ;
         WAIT UNTIL clk = '1' ;
@@ -126,6 +135,9 @@ BEGIN
         IF NOT passed THEN
             errors := errors + 1 ;
         END IF ;
+
+-- test 6: priority: reset > load > stop > tick
+    -- when reset = '1', digit = "0000" even if load and stop and tick = '1'
         reset <= '1' ;
         WAIT UNTIL clk = '1' ;
         WAIT FOR 1 ns ;
@@ -142,4 +154,5 @@ BEGIN
         finished <= TRUE ;
         WAIT ;
     END PROCESS ;
+            
 END test ;
