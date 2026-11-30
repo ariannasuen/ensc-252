@@ -26,20 +26,23 @@ ARCHITECTURE Behavior OF HoldDisplay IS
 		SIGNAL holdcount : INTEGER RANGE 0 TO HOLDCYCLES := 0;
 	
 	BEGIN
-	
+
+	-- priority: hardreset > softreset > enable > holdend
 		PROCESS ( clk )
 		BEGIN
 			IF rising_edge( clk ) THEN
-			
+
+			-- restarts interval if reset or cleared
 				IF ( reset = '1' OR clear = '1' OR enable = '0' ) THEN
 					holdcount <= 0 ;
 					holdend   <= '0' ;
 				ELSE
-				
+				-- at the end of interval, holdend = '1'
 					IF ( holdcount = (HOLDCYCLES - 1) ) THEN
 						holdcount <= 0 ;
 						holdend   <= '1' ;
 					ELSE
+				-- if it isn't the end of the interval, holdend = '0'
 						holdcount <= holdcount + 1 ;
 						holdend   <= '0' ;
 					END IF ;
